@@ -310,10 +310,7 @@ const { showCommandPalette: cmdPalette } = useCommandPalette();
       </main>
     </div>
 
-    <!-- Command palette and notifications -->
-    <UModal v-model="showCommandPalette">
-      <PortalSearch @close="showCommandPalette = false" />
-    </UModal>
+
     <UNotifications />
   </div>
 </template>
