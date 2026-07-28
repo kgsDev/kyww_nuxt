@@ -1,4 +1,4 @@
-<!-- File: /layers/pages/portal/biological/[sampleid].vue -->
+<!-- File: /pages/portal/biological/[sampleid].vue -->
 <script setup lang="ts">
 //this is the view page for a single biological sample in the KYWW portal [sampleid].vue
 const route = useRoute();

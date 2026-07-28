@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PolicyGuard from '../../components/PolicyGuard.vue';
-import TrainingHistoryPanel from '~/components/TrainingHistoryPanel.vue';
-import EquipmentHistoryPanel from '~/components/EquipmentHistoryPanel.vue';
+import TrainingHistoryPanel from '~/components/portal/TrainingHistoryPanel.vue';
+import EquipmentHistoryPanel from '~/components/portal/EquipmentHistoryPanel.vue';
 import { ref, computed, onMounted } from 'vue'
 
 const config = useRuntimeConfig()

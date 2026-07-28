@@ -4,7 +4,7 @@
 
 import { useGreetings } from '~/composables/useGreetings';
 import { useKYWWMap } from '~/composables/useKYWWMap';
-import TrainingExpirationAlert from '~/components/TrainingExpirationAlert.vue';
+import TrainingExpirationAlert from '~/components/portal/TrainingExpirationAlert.vue';
 import DashboardBadges from '~/components/DashboardBadges.vue';
 
 const { loading: messagesLoading, error: messagesError, messages: greetingMessages } = useGreetings();

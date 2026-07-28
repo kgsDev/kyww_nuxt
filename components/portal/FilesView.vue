@@ -6,7 +6,7 @@ export interface FilesViewProps {
 
 const props = defineProps<FilesViewProps>();
 
-// We're not using the useAsyncData composables inside the portal because we're authenticated and there's no need for SSR. See ~/layers/portal/nuxt.config.ts
+// We're not using the useAsyncData composables inside the portal because we're authenticated and there's no need for SSR. See ~/pages/portal/nuxt.config.ts
 async function fetchData(props: FilesViewProps = {}) {
 	try {
 		const folderReq = useDirectus(

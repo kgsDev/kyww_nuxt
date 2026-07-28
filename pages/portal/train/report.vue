@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PolicyGuard from '../../components/PolicyGuard.vue';
-import TrainerTraineesManager from '~/components/TrainerTraineesManager.vue';
+import TrainerTraineesManager from '~/components/portal/TrainerTraineesManager.vue';
 
 // Get authenticated user
 const { user } = useDirectusAuth();

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import SamplingIntentForm from '~/components/SamplingIntentForm.vue';
-import UserConnectionsPanel from '~/components/UserConnectionsPanel.vue';
-import TrainingHistoryPanel from '~/components/TrainingHistoryPanel.vue';
-import EquipmentHistoryPanel from '~/components/EquipmentHistoryPanel.vue';
+import SamplingIntentForm from '~/components/portal/SamplingIntentForm.vue';
+import UserConnectionsPanel from '~/components/portal/UserConnectionsPanel.vue';
+import TrainingHistoryPanel from '~/components/portal/TrainingHistoryPanel.vue';
+import EquipmentHistoryPanel from '~/components/portal/EquipmentHistoryPanel.vue';
 
 const { loadGoogleMaps, isLoaded } = useGoogleMaps();
 const loading = ref(true);

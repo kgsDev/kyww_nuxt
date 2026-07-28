@@ -3,10 +3,7 @@ import {
     readItems,
     readSingleton,
     rest,
-    createItem,
-    updateItem,
     staticToken,
-    withToken,
 } from '@directus/sdk';
 import type { Schema } from '~/types/schema';
 const directusUrl = process.env.DIRECTUS_URL as string;

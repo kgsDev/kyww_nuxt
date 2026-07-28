@@ -4,12 +4,12 @@
   import { ref, computed, onMounted, watch } from 'vue'
   import { readItems, readItem, updateItem, createItem, deleteItems, createItems, readUsers } from '@directus/sdk'
   import PolicyGuard from '../../components/PolicyGuard.vue'
-  import VolunteerActivityReport from '~/components/VolunteerActivityReport.vue';
-  import SamplingIntentSummary from '~/components/SamplingIntentSummary.vue'
-  import UserSamplingIntent from '~/components/UserSamplingIntent.vue'
-  import ConnectionsDashboard from '~/components/ConnectionsDashboard.vue'
-  import TrainingHistoryPanel from '~/components/TrainingHistoryPanel.vue';
-  import EquipmentHistoryPanel from '~/components/EquipmentHistoryPanel.vue';
+  import VolunteerActivityReport from '~/components/portal/VolunteerActivityReport.vue';
+  import SamplingIntentSummary from '~/components/portal/SamplingIntentSummary.vue'
+  import UserSamplingIntent from '~/components/portal/UserSamplingIntent.vue'
+  import ConnectionsDashboard from '~/components/portal/ConnectionsDashboard.vue'
+  import TrainingHistoryPanel from '~/components/portal/TrainingHistoryPanel.vue';
+  import EquipmentHistoryPanel from '~/components/portal/EquipmentHistoryPanel.vue';
 
   const config = useRuntimeConfig()
   const loading = ref(true)

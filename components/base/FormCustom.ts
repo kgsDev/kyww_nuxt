@@ -5,7 +5,7 @@ import Input from '#ui/components/forms/Input.vue';
 import Textarea from '#ui/components/forms/Textarea.vue';
 import Checkbox from '#ui/components/forms/Checkbox.vue';
 import Button from '#ui/components/elements/Button.vue';
-import VUpload from '~/components/base/VUpload.vue';
+import VUpload from '~/components/portal/base/VUpload.vue';
 
 const widthClassMap = {
 	'33': 'md:col-span-2',

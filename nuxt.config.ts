@@ -46,14 +46,6 @@ export default defineNuxtConfig({
     //devtools: { enabled: true },
     //debug: process.env.NODE_ENV === 'development',
 
-	extends: [
-		'./layers/portal', // Client portal module
-	],
-
-	dir: {
-		pages: 'pages',  // This ensures the root pages directory is recognized
-	},
-
 	// Global page headers: https://go.nuxtjs.dev/config-head
 	components: [
 		// Disable prefixing base components with `Base`
@@ -234,6 +226,8 @@ export default defineNuxtConfig({
 	router: {
 		middleware: ['rbac']
 	},
+	
+	compatibilityDate: '2026-07-28',
 
 	postcss: {
 		plugins: {

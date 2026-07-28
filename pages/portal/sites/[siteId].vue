@@ -2,7 +2,7 @@
 //this is the main page for a single site in the KYWW portal [siteId].vue - UPDATED
 import { useKYWWMap } from '~/composables/useKYWWMap';
 import SampleForm from '../sample/index.vue'; // Import form
-import ContactSamplerForm from '~/components/ContactSamplerForm.vue'; // Import contact form
+import ContactSamplerForm from '~/components/portal/ContactSamplerForm.vue'; // Import contact form
 
 const { user } = useDirectusAuth();
 const { hasAccess } = useRBAC();
