@@ -426,20 +426,6 @@ export function usePublicKYWWMap() {
         title: "Sampled Site: {siteId}",
         content: [
           {
-            type: "fields",
-            fieldInfos: [
-              { fieldName: "siteName", label: "Stream Name" },
-              { fieldName: "basin", label: "Basin" },
-              { fieldName: "description", label: "Description" },
-              { fieldName: "sampleDate", label: "Sample Date", format: { dateFormat: 'short-date' } },
-              { fieldName: "waterTemperature", label: "Water Temperature (°C)" },
-              { fieldName: "pH", label: "pH" },
-              { fieldName: "dissolvedOxygen", label: "Dissolved Oxygen (mg/L)" },
-              { fieldName: "conductivity", label: "Conductivity (μS/cm)" },
-              { fieldName: "eColiAvg", label: "E. coli (CFU/100mL)" }
-            ]
-          },
-          {
             type: "custom",
             creator: function(event) {
               const div = document.createElement("div");
@@ -460,6 +446,20 @@ export function usePublicKYWWMap() {
               div.appendChild(button);
               return div;
             }
+          },
+          {
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "siteName", label: "Stream Name" },
+              { fieldName: "basin", label: "Basin" },
+              { fieldName: "description", label: "Description" },
+              { fieldName: "sampleDate", label: "Sample Date", format: { dateFormat: 'short-date' } },
+              { fieldName: "waterTemperature", label: "Water Temperature (°C)" },
+              { fieldName: "pH", label: "pH" },
+              { fieldName: "dissolvedOxygen", label: "Dissolved Oxygen (mg/L)" },
+              { fieldName: "conductivity", label: "Conductivity (μS/cm)" },
+              { fieldName: "eColiAvg", label: "E. coli (CFU/100mL)" }
+            ]
           }
         ]
       };
@@ -758,6 +758,27 @@ export function usePublicKYWWMap() {
             const dl = document.createElement("dl");
             dl.className = "space-y-2";
         
+            // Only add view button if site has samples
+            if (site.has_samples || site.sample_count > 0) {
+              // Create a div to hold the button
+              const buttonContainer = document.createElement("div");
+              buttonContainer.className = "mt-4";
+  
+              // Create the button element
+              const button = document.createElement("button");
+              button.className = "esri-button esri-button--secondary";
+              button.textContent = "View Site Samples";
+              button.style.cursor = "pointer";
+              
+              button.onclick = function() {
+                window.open(`/sites/${site.wwkyid_pk}`, '_blank');
+              };
+  
+              buttonContainer.appendChild(button);
+              container.appendChild(buttonContainer);
+            }
+
+
             // Helper function to create a dt/dd pair
             function addDetail(term, detail) {
               const div = document.createElement("div");
@@ -786,27 +807,7 @@ export function usePublicKYWWMap() {
             }
         
             container.appendChild(dl);
-        
-            // Only add view button if site has samples
-            if (site.has_samples || site.sample_count > 0) {
-              // Create a div to hold the button
-              const buttonContainer = document.createElement("div");
-              buttonContainer.className = "mt-4";
-  
-              // Create the button element
-              const button = document.createElement("button");
-              button.className = "esri-button esri-button--secondary";
-              button.textContent = "View Site Samples";
-              button.style.cursor = "pointer";
-              
-              button.onclick = function() {
-                window.open(`/sites/${site.wwkyid_pk}`, '_blank');
-              };
-  
-              buttonContainer.appendChild(button);
-              container.appendChild(buttonContainer);
-            }
-  
+
             return container;
           }
         });

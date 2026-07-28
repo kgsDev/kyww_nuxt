@@ -591,7 +591,7 @@ onMounted(async () => {
           { label: 'Biological',       endpoint: '/api/export/public-samples', filename: 'wwky_biological', type: 'biological' },
           { label: 'Habitat',          endpoint: '/api/export/public-samples', filename: 'wwky_habitat',    type: 'habitat' },
         ]"
-        guide-link="/data/field-guide"
+        guide-link="/data/data-dictionary"
       />
 
       <br>

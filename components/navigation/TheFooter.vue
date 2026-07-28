@@ -51,7 +51,7 @@ const currentYear = new Date().getFullYear();
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
         <!-- Logo and about section -->
         <div class="col-span-1 md:col-span-1">
-          <NuxtLink href="https://www.kywater.org/" class="inline-block mb-5 focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-md">
+          <NuxtLink href="https://www.kywater.org/" target="_blank" rel="noopener noreferrer" class="inline-block mb-5 focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-md">
             <Logo class="h-10 dark:text-white" />
           </NuxtLink>
           <p class="text-gray-600 dark:text-gray-400 text-sm">

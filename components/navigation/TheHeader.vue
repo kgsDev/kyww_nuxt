@@ -59,14 +59,14 @@ const isPublicPage = computed(() => {
 <template>
   <header class="flex justify-between items-center w-full">
     <div class="flex items-center">
-      <NuxtLink to="https://www.kywater.org/" class="flex items-center focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-md">
+      <NuxtLink to="https://www.kywater.org/" target="_blank" rel="noopener noreferrer" class="flex items-center focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-md">
         <Logo class="h-14 dark:text-white" />
       </NuxtLink>
     </div>
 
     <!-- Navigation for public pages -->
     <div v-if="isPublicPage" class="hidden md:flex items-center space-x-6">
-      <NuxtLink to="https://www.kywater.org/" class="text-gray-600 hover:text-primary-600 font-medium">
+      <NuxtLink to="https://www.kywater.org/" target="_blank" rel="noopener noreferrer" class="text-gray-600 hover:text-primary-600 font-medium">
         Home
       </NuxtLink>
       <NuxtLink to="/sites" class="text-gray-600 hover:text-primary-600 font-medium">

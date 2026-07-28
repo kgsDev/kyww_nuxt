@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // pages/data/downloads.vue  ->  public route /data/downloads
-// Public data downloads + field guide on one page.
+// Public data downloads + data dictionary on one page.
 //
-// The field guide lives as markdown in assets/ and is rendered with micromark
+// The data dictionary lives as markdown in assets/ and is rendered with micromark
 // (already a dependency). Keeping it as .md means edits happen in one place.
 
 // Vite raw import: pulls the markdown file in as a plain string.
-import guideMd from '~/assets/docs/data-download-field-guide.md?raw';
+import guideMd from '~/assets/docs/data-download-data-dictionary.md?raw';
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
 
@@ -30,13 +30,13 @@ useHead({ title: 'Data Downloads' });
       <h1 class="text-2xl font-bold mb-2">Water Quality Data Downloads</h1>
       <p class="text-gray-600">
         Choose a date range, then download the dataset you need as a CSV. See the
-        field guide below for a description of every column.
+        data dictionary below for a description of every column.
       </p>
     </div>
 
     <DataExportPanel title="Download data" :buttons="publicButtons" />
 
-    <!-- Rendered field guide. `prose` styles the tables/headings via
+    <!-- Rendered data dictionary. `prose` styles the tables/headings via
          @tailwindcss/typography. -->
     <article class="prose max-w-none" v-html="guideHtml"></article>
   </div>

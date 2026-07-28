@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// pages/data/field-guide.vue  ->  public route /data/field-guide
-// Renders the download field guide from markdown (single source of truth).
+// pages/data/data-dictionary.vue  ->  public route /data/data-dictionary
+// Renders the download data dictionary from markdown (single source of truth).
 
-import guideMd from '~/assets/docs/data-download-field-guide.md?raw';
+import guideMd from '~/assets/docs/data-download-data-dictionary.md?raw';
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
 
@@ -18,7 +18,7 @@ useHead({ title: 'Data Dictionary' });
   <div class="max-w-4xl mx-auto px-4 py-8">
     <NuxtLink to="/sites"
               class="inline-flex items-center text-sm text-blue-600 hover:underline mb-4">
-      <span class="mr-1">&larr;</span> Back to sites
+      <span class="mr-1">&larr;</span> Back to KYWW Sampling Data
     </NuxtLink>
 
     <article class="prose max-w-none" v-html="guideHtml"></article>
