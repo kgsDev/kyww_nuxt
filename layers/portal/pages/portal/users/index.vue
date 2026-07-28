@@ -35,6 +35,12 @@
   const sortBy = ref('name')
   const sortDirection = ref('asc')
 
+  const { user } = useDirectusAuth();
+  const cfg = useRuntimeConfig().public;
+  const isAdmin = computed(() =>
+    user.value?.role === cfg.DEVADMIN_ROLE_ID || user.value?.role === cfg.WWKYADMIN_ROLE_ID
+  );
+
   // Group definitions with icons and descriptions - MUST BE DEFINED FIRST
   const userGroups = {
     wwkyadmin: {
@@ -1063,6 +1069,14 @@
               </div>
             </div>
           </UCard>
+
+          <DataExportPanel
+            v-if="isAdmin"
+            title="Download sampler participation report"
+            :buttons="[
+              { label: 'Download participation CSV', endpoint: '/api/export/participation', filename: 'wwky_participation', authRequired: true },
+            ]"
+          />
 
           <!-- Volunteer Activity Report -->
           <UCard>

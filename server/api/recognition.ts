@@ -22,8 +22,6 @@ export default defineEventHandler(async (event) => {
   const sql = postgres(getDbConfig());
   
   const dbInfo = await sql`SELECT current_database() AS db, inet_server_port() AS port`;
-  console.log('[recognition] runtimeConfig →', config.DB_HOST, config.DB_PORT, config.DB_DATABASE);
-  console.log('[recognition] connected to →', dbInfo[0]);
 
   try {
     const fromDate = yearNum ? `${yearNum}-01-01` : null;

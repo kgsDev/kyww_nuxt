@@ -558,8 +558,8 @@ onMounted(async () => {
                   @change="toggleLayerVisibility('hubs')"
                   class="mr-2 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 />
-                <div class="w-[16px] h-[16px] rounded-full bg-[#2ECC71] opacity-70 mr-2"></div> <!-- Hubs (portal size) -->
-                <span>Support Hubs ({{ hubs?.length || 0 }})</span>
+                <div class="w-[16px] h-[16px] rounded-full bg-[#169152] mr-2"></div> <!-- Hubs (portal size) -->
+                <span>Hubs w/ Sampler Count ({{ hubs?.length || 0 }})</span>
               </div>
               <div class="flex items-center">
                 <input 
@@ -582,6 +582,20 @@ onMounted(async () => {
 
       <RecognitionBoards context="public" class="mt-6" @zoom="handleZoom" />
     
+      <br>
+    
+      <DataExportPanel
+        title="Download data"
+        :buttons="[
+          { label: 'Stream chemistry', endpoint: '/api/export/public-samples', filename: 'wwky_stream',     type: 'stream' },
+          { label: 'Biological',       endpoint: '/api/export/public-samples', filename: 'wwky_biological', type: 'biological' },
+          { label: 'Habitat',          endpoint: '/api/export/public-samples', filename: 'wwky_habitat',    type: 'habitat' },
+        ]"
+        guide-link="/data/field-guide"
+      />
+
+      <br>
+      
       <!-- Filter Section -->
       <UCard class="w-full mb-8">
         <template #header>

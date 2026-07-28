@@ -260,6 +260,13 @@ export function useKYWWMap() {
       // Store processed data
       sites.value = processedSampledSites;
       hubs.value = hubsData;
+      // Attach sampler counts to each hub (attributes + label + popup).
+      try {
+        const hubSamplerCounts = await $fetch('/api/hub-sampler-counts');
+        hubs.value = hubs.value.map(h => ({ ...h, sampler_count: hubSamplerCounts?.[h.hub_id] ?? 0 }));
+      } catch (e) {
+        console.error('Failed to load hub sampler counts:', e);
+      }
 
     } catch (err) {
       console.error('Error fetching map data:', err);
@@ -672,18 +679,18 @@ export function useKYWWMap() {
 
       // Add hubs if enabled
       if (options.showHubs !== false) {
+        const TextSymbol = (await import('@arcgis/core/symbols/TextSymbol')).default;
+
         hubs.value.forEach(hub => {
           if (hub.longitude && hub.latitude) {
-            const point = new Point({
-              longitude: hub.longitude,
-              latitude: hub.latitude
-            });
+            const point = new Point({ longitude: hub.longitude, latitude: hub.latitude });
+            const count = hub.sampler_count ?? 0;
 
             const markerSymbol = {
               type: "simple-marker",
-              color: [46,204,113, 0.7], // Green - hubs
-              size: 14,
-              outline: { color: [0, 0, 0], width: 1 }
+              color: [22, 145, 82, 1],   // was 0.7 — make it fully opaque
+              size: 20,                    // was 18 — a touch bigger for headroom
+              outline: { color: [255,255,255], width: 1.25 }
             };
 
             const popupTemplate = new PopupTemplate({
@@ -691,14 +698,21 @@ export function useKYWWMap() {
               content: createHubPopupContent(hub)
             });
 
-            const pointGraphic = new Graphic({
-              geometry: point,
-              symbol: markerSymbol,
-              popupTemplate: popupTemplate,
-              attributes: hub
+            // Base marker
+            hubsLayer.add(new Graphic({ geometry: point, symbol: markerSymbol, popupTemplate, attributes: hub }));
+
+            // Sampler-count label centered on the marker (same popup on click)
+            const labelSymbol = new TextSymbol({
+              text: String(count),
+              color: [255, 255, 255],
+              haloColor: [0, 0, 0],
+              haloSize: 1,                 // was 1 — the biggest single readability win
+              horizontalAlignment: "center",
+              verticalAlignment: "middle",
+              font: { size: 10, weight: "bold" }  // was 9
             });
 
-            hubsLayer.add(pointGraphic);
+            hubsLayer.add(new Graphic({ geometry: point, symbol: labelSymbol, popupTemplate, attributes: hub }));
           }
         });
       }
@@ -803,6 +817,10 @@ export function useKYWWMap() {
     return `
       <div class="bg-gray-50 p-4 rounded">
         <dl class="space-y-2">
+          <div>
+            <dt class="font-medium">Samplers:</dt>
+            <dd>${hub.sampler_count ?? 0}</dd>
+          </div>
           <div>
             <dt class="font-medium">Organization:</dt>
             <dd>${hub.organization || 'Organization not specified'}</dd>

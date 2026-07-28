@@ -243,7 +243,9 @@ onMounted(async () => {
                 'current_weather',
                 'rainfall_amount',
                 'stream_flow_visual',
-                'turbidity'
+                'turbidity',
+                'stream_flow_measurement',
+                'transparency_tube_measure'
               ],
               sort: ['-date'],
               limit: -1
@@ -447,6 +449,15 @@ const weatherFlowConditions = {
         </UCard>
       </div>
 
+      <DataExportPanel
+        title="Download water quality results for this site"
+        endpoint="/api/export/public-samples"
+        filename="wwky_results"
+        :site-id="siteId"
+      />
+
+      <br>
+
       <!-- Sample Type Tabs -->
       <div class="mb-4">
         <div class="flex space-x-4 border-b overflow-x-auto">
@@ -479,6 +490,14 @@ const weatherFlowConditions = {
           </button>
         </div>
       </div>
+
+      <!-- Parameter Trends Chart -->
+      <UCard v-show="activeTab === 'stream'" class="mb-4">
+        <template #header>
+          <h2 class="text-lg font-semibold">Parameter Trends</h2>
+        </template>
+        <SiteParameterChart :samples="samples" :site-id="siteId" />
+      </UCard>
 
       <!-- Stream Samples Table -->
       <UCard v-show="activeTab === 'stream'">
@@ -515,6 +534,9 @@ const weatherFlowConditions = {
                 <td class="px-4 py-2">{{ formatMeasurement(sample.dissolved_oxygen, '') }}</td>
                 <td class="px-4 py-2">{{ formatMeasurement(sample.conductivity, '') }}</td>
                 <td class="px-4 py-2">{{ formatMeasurement(sample.bacteria_avg_ecoli_cfu, '') }}</td>
+                <td class="px-4 py-2">{{ formatMeasurement(sample.turbidity, '') }}</td>
+                <td class="px-4 py-2">{{ formatMeasurement(sample.transparency_tube_measure, '') }}</td>
+                <td class="px-4 py-2">{{ formatMeasurement(sample.stream_flow_measurement, '') }}</td>
                 <td class="px-4 py-2 text-center">
                   <NuxtLink :to="`/samples/${sample.id}`" class="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-4 font-medium rounded-md text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
                     <span class="mr-1">View</span>

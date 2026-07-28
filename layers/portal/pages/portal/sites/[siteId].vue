@@ -717,9 +717,17 @@ onMounted(async () => {
           </button>
         </div>
       </div>
-
+ 
     <!-- Stream Samples Section -->
-      <div v-show="activeTab === 'stream'">
+    <!-- Parameter Trends Chart -->
+    <UCard class="mt-4 sm:mt-6">
+      <template #header>
+        <h2 class="text-base sm:text-lg font-semibold">Parameter Trends</h2>
+      </template>
+      <SiteParameterChart :samples="samples" :site-id="siteId" />
+    </UCard>
+
+    <div v-show="activeTab === 'stream'">
         <!-- Primary Stream Samples Table -->
         <UCard class="mt-4 sm:mt-6">
           <template #header>

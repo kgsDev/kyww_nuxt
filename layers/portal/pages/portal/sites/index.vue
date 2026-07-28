@@ -197,7 +197,7 @@ onMounted(async () => {
                 </div>
                 <div class="flex items-center justify-between">
                   <div class="flex items-center">
-                    <div class="w-4 h-4 rounded-full bg-[#2ECC71] opacity-70 mr-2"></div>
+                    <div class="w-4 h-4 rounded-full bg-[#169152] mr-2"></div>
                     <span class="text-sm">Support Hubs</span>
                   </div>
                   <span class="text-xs text-gray-500">{{ hubs?.length || 0 }}</span>
@@ -255,7 +255,7 @@ onMounted(async () => {
           <UCard>
             <template #header>
               <div class="flex items-center">
-                <div class="w-4 h-4 rounded-full bg-[#2ECC71] opacity-70 mr-2"></div>
+                <div class="w-4 h-4 rounded-full bg-[#169152] mr-2"></div>
                 <h3 class="font-semibold">Support Hubs</h3>
               </div>
             </template>
