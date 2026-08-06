@@ -1655,7 +1655,7 @@ watch([isEditMode, sampleId], ([newIsEditMode, newSampleId]) => {
                   <div class="flex flex-col items-center text-center">
                     <div class="p-4">
                       <img 
-                        src="assets/KyWW_logo.png" 
+                        src="/KyWW_logo.png" 
                         alt="Kentucky Watershed Watch Logo" 
                         class="w-32 sm:w-48 h-auto mx-auto"
                       />

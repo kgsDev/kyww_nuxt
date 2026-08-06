@@ -2,7 +2,7 @@
     <div class="page-container">
       <div class="info-container">
         <div class="logo-container">
-          <img class="logo" src="~/assets/KyWW_logo.png" alt="KyWW Logo" />
+          <img class="logo" src="/KyWW_logo.png" alt="KyWW Logo" />
         </div>
         <div class="max-w-xl w-full bg-white shadow-lg rounded-lg p-8 m-4 mt-8">
           <div class="text-center">

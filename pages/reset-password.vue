@@ -199,7 +199,7 @@ const onSubmit = async () => {
   <div class="page-container">
     <div class="signup-form-container">
       <div class="logo-container">
-        <img class="logo" src="~/assets/KyWW_logo.png" alt="KyWW Logo" />
+        <img class="logo" src="/KyWW_logo.png" alt="KyWW Logo" />
       </div>
       
       <div class="reset-password-container">
