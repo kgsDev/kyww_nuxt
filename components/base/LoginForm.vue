@@ -56,129 +56,145 @@
 		  </NuxtLink>
 		</div>
   
-		<button
-		  type="submit"
-		  class="g-recaptcha submit-button"
-		  :data-sitekey="recaptchaSiteKey"
-		  data-callback="onCaptchaSubmit"
-		  data-size="invisible"
-		>
-		  <UButton
+		<button type="submit" class="submit-button">
+		<UButton
 			:loading="isLoading"
 			:disabled="!isFormValid"
 			size="lg"
 			label="Sign In"
 			trailing-icon="material-symbols:arrow-forward"
 			block
-		  />
+		/>
 		</button>
+		<div ref="recaptchaContainer"></div>
 	  </form>
 	</div>
   </template>
   
   <script setup>
-  import { ref, reactive, computed } from 'vue'
-  import { useRuntimeConfig } from 'nuxt/app'
-  
-  const isDev = process.env.NODE_ENV === 'development'
-  const recaptchaSiteKey = '6LeSlG4qAAAAAKo9KheTqBdOD1HhHGxjCAvt9Seg'
-  
-  const isLoading = ref(false)
-  const error = ref(null)
-  const showPassword = ref(false)
-  
-  const form = reactive({
-	email: '',
-	password: ''
-  })
-  
-  const isFormValid = computed(() => {
-	return form.email && form.password
-  })
-  
-  const togglePassword = () => {
-	showPassword.value = !showPassword.value
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+
+const isDev = process.env.NODE_ENV === 'development'
+const recaptchaSiteKey = '6LeSlG4qAAAAAKo9KheTqBdOD1HhHGxjCAvt9Seg'
+
+const isLoading = ref(false)
+const error = ref(null)
+const showPassword = ref(false)
+
+const recaptchaContainer = ref(null)
+let widgetId = null
+let watchdog = null
+
+const form = reactive({ email: '', password: '' })
+const isFormValid = computed(() => form.email && form.password)
+const togglePassword = () => { showPassword.value = !showPassword.value }
+
+const getErrorMessage = (err) => {
+  if (err.response?.status) {
+    switch (err.response.status) {
+      case 401: return 'Invalid email or password. Please try again.'
+      case 429: return 'Too many login attempts. Please try again later.'
+      case 503: return 'Service is temporarily unavailable. Please try again later.'
+      default:  return 'Unable to sign in. Please try again.'
+    }
   }
-  
-  const getErrorMessage = (error) => {
-	if (error.response?.status) {
-	  switch (error.response.status) {
-		case 401: return 'Invalid email or password. Please try again.'
-		case 429: return 'Too many login attempts. Please try again later.'
-		case 503: return 'Service is temporarily unavailable. Please try again later.'
-		default: return 'Unable to sign in. Please try again.'
-	  }
+  if (err.message?.toLowerCase().includes('credentials'))
+    return 'Invalid email or password. Please try again.'
+  if (err.message?.toLowerCase().includes('network'))
+    return 'Network error. Please check your connection and try again.'
+  return 'An error occurred while signing in. Please try again.'
+}
+
+const clearWatchdog = () => { if (watchdog) { clearTimeout(watchdog); watchdog = null } }
+
+const handleCaptchaSubmit = async (token) => {
+  clearWatchdog()
+  if (isLoading.value) return
+  try {
+    isLoading.value = true
+    error.value = null
+    const { login } = useDirectusAuth()
+	if (!isDev) {
+	const captchaVerification = await $fetch('/api/verify-captcha', {
+		method: 'POST', body: { token }
+	})
+	if (!captchaVerification.success) {
+		throw new Error('Security verification failed. Please try again.')
 	}
-  
-	if (error.message?.toLowerCase().includes('credentials')) {
-	  return 'Invalid email or password. Please try again.'
+	if (captchaVerification.degraded) {
+		// Login allowed through despite verification not completing — visible in prod logs
+		console.warn(
+		`CAPTCHA degraded (${captchaVerification.reason}):`,
+		captchaVerification.error
+		)
 	}
-  
-	if (error.message?.toLowerCase().includes('network')) {
-	  return 'Network error. Please check your connection and try again.'
 	}
-  
-	return 'An error occurred while signing in. Please try again.'
+    await login(form.email, form.password)
+  } catch (err) {
+    console.error('Login error:', err)
+    error.value = getErrorMessage(err)
+    if (window.grecaptcha && widgetId !== null) grecaptcha.reset(widgetId)
+  } finally {
+    isLoading.value = false
   }
-  
-  const handleCaptchaSubmit = async (token) => {
-	if (isLoading.value) return
-  
-	try {
-	  isLoading.value = true
-	  error.value = null
-	  
-	  const { login } = useDirectusAuth()
-  
-	  if (!isDev) {
-		const captchaVerification = await $fetch('/api/verify-captcha', {
-		  method: 'POST',
-		  body: { token }
-		})
-  
-		if (!captchaVerification.success) {
-		  throw new Error('Security verification failed. Please try again.')
-		}
-	  }
-  
-	  await login(form.email, form.password)
-	} catch (err) {
-	  console.error('Login error:', err)
-	  error.value = getErrorMessage(err)
-	  if (window.grecaptcha && !isDev) {
-		grecaptcha.reset()
-	  }
-	} finally {
-	  isLoading.value = false
-	}
+}
+
+const onCaptchaError = () => {
+  clearWatchdog()
+  isLoading.value = false
+  error.value = 'The security check could not load. If you use Microsoft Edge or Brave, set tracking prevention to Balanced (or allow google.com), then reload and try again.'
+  if (window.grecaptcha && widgetId !== null) grecaptcha.reset(widgetId)
+}
+
+const handleSubmit = () => {
+  if (!isFormValid.value) return
+  error.value = null
+
+  if (isDev) { handleCaptchaSubmit('dev-mode'); return }
+
+  if (typeof window.grecaptcha === 'undefined' || widgetId === null) {
+    error.value = 'Security check failed to load. Please refresh the page.'
+    return
   }
-  
-  const handleSubmit = async () => {
-	if (!isFormValid.value) return
-  
-	if (isDev) {
-	  await handleCaptchaSubmit('dev-mode')
-	} else if (typeof window.grecaptcha !== 'undefined') {
-	  window.grecaptcha.execute()
-	} else {
-	  error.value = 'Security check failed to load. Please refresh the page.'
-	}
+
+  try {
+    clearWatchdog()
+    watchdog = setTimeout(onCaptchaError, 8000) // blocked/slow challenge → show error
+    grecaptcha.execute(widgetId)
+  } catch (err) {
+    console.error('reCAPTCHA execute failed:', err)
+    onCaptchaError()
   }
-  
-  // Set up global callback for reCAPTCHA
-  onMounted(() => {
-	window.onCaptchaSubmit = handleCaptchaSubmit
+}
+
+const renderRecaptcha = () => {
+  if (widgetId !== null || !recaptchaContainer.value) return
+  widgetId = window.grecaptcha.render(recaptchaContainer.value, {
+    sitekey: recaptchaSiteKey,
+    size: 'invisible',
+    callback: handleCaptchaSubmit,
+    'expired-callback': () => { if (widgetId !== null) grecaptcha.reset(widgetId) },
+    'error-callback': onCaptchaError,
   })
-  
-  // Add reCAPTCHA script only in production
-  useHead({
-	script: !isDev ? [{
-	  src: 'https://www.google.com/recaptcha/api.js',
-	  async: true,
-	  defer: true
-	}] : []
-  })
-  </script>
+}
+
+onMounted(() => {
+  if (isDev) return
+  window.onRecaptchaLoad = () => window.grecaptcha.ready(renderRecaptcha)
+  // If api.js is already present (client-side nav back to /signin), render now
+  if (window.grecaptcha?.render) window.grecaptcha.ready(renderRecaptcha)
+})
+
+onBeforeUnmount(() => { clearWatchdog(); delete window.onRecaptchaLoad })
+
+useHead({
+  script: !isDev ? [{
+    src: 'https://www.google.com/recaptcha/api.js?render=explicit&onload=onRecaptchaLoad',
+    async: true,
+    defer: true,
+  }] : [],
+})
+</script>
   
   <style scoped>
   .grid {

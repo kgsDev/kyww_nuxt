@@ -56,15 +56,17 @@ function goTo(row: any, zoom: number) {
 
 <template>
   <UCard>
-    <template #header>
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <UIcon name="mdi:trophy-outline" class="w-5 h-5 text-amber-500" />
-          <h2 class="text-lg font-semibold">Sampling Recognition</h2>
-        </div>
-        <USelect v-model="selectedYear" :options="yearOptions" size="sm" class="w-40" />
+  <template #header>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <UIcon name="mdi:trophy-outline" class="w-5 h-5 text-amber-500" />
+        <h2 class="text-lg font-semibold">
+          Sampling Recognition{{ selectedYear === 'all' ? ' (all years)' : ` in ${selectedYear}` }}
+        </h2>
       </div>
-    </template>
+      <USelect v-model="selectedYear" :options="yearOptions" size="sm" class="w-40" />
+    </div>
+  </template>
 
     <div v-if="loading" class="py-8 flex items-center justify-center text-gray-500">
       <ULoadingIcon /><span class="ml-2">Loading recognition…</span>
@@ -73,11 +75,20 @@ function goTo(row: any, zoom: number) {
 
     <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
       <!-- Counties / Basins / Hubs -->
-      <div v-for="def in countBoards" :key="def.key">
-        <div class="flex items-center gap-2 mb-3">
-          <UIcon :name="def.icon" class="w-4 h-4 text-gray-500" />
-          <h3 class="font-semibold text-gray-700">{{ def.title }}</h3>
-        </div>
+     <div v-for="def in countBoards" :key="def.key">
+  <div class="flex items-center gap-2 mb-3">
+    <UIcon :name="def.icon" class="w-4 h-4 text-gray-500" />
+    <h3 class="font-semibold text-gray-700">{{ def.title }}</h3>
+  </div>
+
+  <!-- Column header: labels the blue count -->
+  <div class="flex items-center gap-2 px-1 -mx-1 mb-1 text-[11px] font-semibold uppercase tracking-wide">
+    <span class="w-6 shrink-0"></span>
+    <div class="flex-1 min-w-0 text-gray-400">Name</div>
+    <span class="w-16 text-right text-primary-600">Samples</span>
+    <span class="w-4 shrink-0"></span>
+  </div>
+
         <ol class="space-y-1">
           <li
             v-for="(row, i) in boards[def.key]"
@@ -92,49 +103,61 @@ function goTo(row: any, zoom: number) {
               <div class="truncate font-medium" :title="row[def.nameKey]">{{ row[def.nameKey] }}</div>
               <div class="text-xs text-gray-500">{{ row[def.metaKey] }} {{ def.metaLabel }}</div>
             </div>
-            <UIcon
-              v-if="def.clickable && row.lng != null"
-              name="i-heroicons-map-pin"
-              class="w-4 h-4 text-gray-300 group-hover:text-primary-500 shrink-0"
-            />
-            <span class="font-semibold text-primary-600 w-12 text-right">{{ row.sampleCount.toLocaleString() }}</span>
+            <span class="w-16 text-right font-semibold text-primary-600 tabular-nums">{{ row.sampleCount.toLocaleString() }}</span>
+            <span class="w-4 shrink-0 flex items-center justify-center">
+              <UIcon
+                v-if="def.clickable && row.lng != null"
+                name="i-heroicons-map-pin"
+                class="w-4 h-4 text-gray-600 group-hover:text-primary-500"
+              />
+            </span>
           </li>
           <li v-if="!boards[def.key].length" class="text-sm text-gray-400 italic px-1">No data yet</li>
         </ol>
       </div>
-
       <!-- Top Sites -->
-      <div>
-        <div class="flex items-center gap-2 mb-3">
-          <UIcon name="mdi:map-marker-star-outline" class="w-4 h-4 text-gray-500" />
-          <h3 class="font-semibold text-gray-700">Top Sites</h3>
-        </div>
-        <ol class="space-y-1">
-          <li
-            v-for="(row, i) in boards.topSites"
-            :key="row.siteId"
-            class="flex items-center gap-2 px-1 -mx-1 rounded"
-            :class="row.lng != null ? 'cursor-pointer hover:bg-primary-50 group' : ''"
-            :role="row.lng != null ? 'button' : undefined"
-            @click="goTo(row, 13)"
-          >
-            <span class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold" :class="rankClass(i)">{{ i + 1 }}</span>
-            <div class="flex-1 min-w-0">
-              <div class="truncate font-medium" :title="row.siteName">{{ row.siteName }}</div>
-              <div class="text-xs text-gray-500 truncate" :title="`#${row.siteId} · ${row.basin}`">
-                #{{ row.siteId }} · {{ row.basin }}
-              </div>
+     <div>
+      <div class="flex items-center gap-2 mb-3">
+        <UIcon name="mdi:map-marker-star-outline" class="w-4 h-4 text-gray-500" />
+        <h3 class="font-semibold text-gray-700">Top Sites</h3>
+      </div>
+
+      <!-- Column header: labels the blue count -->
+      <div class="flex items-center gap-2 px-1 -mx-1 mb-1 text-[11px] font-semibold uppercase tracking-wide">
+        <span class="w-6 shrink-0"></span>
+        <div class="flex-1 min-w-0 text-gray-400">Site</div>
+        <span class="w-16 text-right text-primary-600">Samples</span>
+        <span class="w-4 shrink-0"></span>
+      </div>
+
+      <ol class="space-y-1">
+        <li
+          v-for="(row, i) in boards.topSites"
+          :key="row.siteId"
+          class="flex items-center gap-2 px-1 -mx-1 rounded"
+          :class="row.lng != null ? 'cursor-pointer hover:bg-primary-50 group' : ''"
+          :role="row.lng != null ? 'button' : undefined"
+          @click="goTo(row, 13)"
+        >
+          <span class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold" :class="rankClass(i)">{{ i + 1 }}</span>
+          <div class="flex-1 min-w-0">
+            <div class="truncate font-medium" :title="row.siteName">{{ row.siteName }}</div>
+            <div class="text-xs text-gray-500 truncate" :title="`#${row.siteId} · ${row.basin}`">
+              #{{ row.siteId }} · {{ row.basin }}
             </div>
+          </div>
+          <span class="w-16 text-right font-semibold text-primary-600 tabular-nums">{{ row.sampleCount.toLocaleString() }}</span>
+          <span class="w-4 shrink-0 flex items-center justify-center">
             <UIcon
               v-if="row.lng != null"
               name="i-heroicons-map-pin"
-              class="w-4 h-4 text-gray-300 group-hover:text-primary-500 shrink-0"
+              class="w-4 h-4 text-gray-600 group-hover:text-primary-500"
             />
-            <span class="font-semibold text-primary-600 w-12 text-right">{{ row.sampleCount.toLocaleString() }}</span>
-          </li>
-          <li v-if="!boards.topSites.length" class="text-sm text-gray-400 italic px-1">No data yet</li>
-        </ol>
-      </div>
+          </span>
+        </li>
+        <li v-if="!boards.topSites.length" class="text-sm text-gray-400 italic px-1">No data yet</li>
+      </ol>
+    </div>
     </div>
 
     <template #footer>

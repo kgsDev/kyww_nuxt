@@ -65,7 +65,7 @@ const isPublicPage = computed(() => {
     </div>
 
     <!-- Navigation for public pages -->
-    <div v-if="isPublicPage" class="hidden md:flex items-center space-x-6">
+    <div  v-if="isPublicPage"  class="hidden md:flex items-center space-x-6">
       <NuxtLink to="https://www.kywater.org/" target="_blank" rel="noopener noreferrer" class="text-gray-600 hover:text-primary-600 font-medium">
         Home
       </NuxtLink>
@@ -80,6 +80,12 @@ const isPublicPage = computed(() => {
     <!-- Standard navigation -->
     <div v-else class="flex items-center space-x-4">
       <div class="hidden md:flex items-center space-x-4">
+              <NuxtLink to="https://www.kywater.org/" target="_blank" rel="noopener noreferrer" class="text-gray-600 hover:text-primary-600 font-medium">
+        Home
+      </NuxtLink>
+      <NuxtLink to="/sites" class="text-gray-600 hover:text-primary-600 font-medium">
+        All Sites
+      </NuxtLink>
         <template v-if="navigation && navigation.items && navigation.items.length">
           <template v-for="(item, i) in navigation.items" :key="i">
             <UButton
