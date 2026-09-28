@@ -154,85 +154,11 @@ const getPhotoLabel = (type: string) => {
   return labels[type] || 'Photo';
 };
 
-// Weighted average, 1.00-4.00. Matches the scoring in biological/index.vue.
-const getBiologicalScoreText = (score) => {
-  const s = parseFloat(score);
-  if (isNaN(s) || s === 0) return 'Not calculated';
-  if (s >= 3.26) return 'Good';
-  if (s >= 2.51) return 'Fair';
-  if (s >= 1.76) return 'Marginal';
-  return 'Poor';
-};
-
-const getBiologicalScoreClass = (score) => {
-  const s = parseFloat(score);
-  if (isNaN(s) || s === 0) return 'text-gray-500';
-  if (s >= 3.26) return 'text-green-600 bg-green-100';
-  if (s >= 2.51) return 'text-yellow-600 bg-yellow-100';
-  if (s >= 1.76) return 'text-orange-600 bg-orange-100';
-  return 'text-red-600 bg-red-100';
-};
-
-const categoryClass = (category) => ({
-  'Highly Sensitive': 'text-green-700',
-  'Sensitive': 'text-lime-700',
-  'Moderately Tolerant': 'text-orange-700',
-  'Tolerant': 'text-red-700'
-}[category] || 'text-gray-700');
-
-// Macroinvertebrate data structure
-const macroinvertebrates = [
-  // Highly Sensitive (3 points each)
-  { field: 'macroinvertebrate_musslesnative', name: 'Mussels (Native)', points: 3, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_stoneflies', name: 'Stoneflies', points: 3, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_caddisfliescasebuilding', name: 'Caddisflies (Case-building)', points: 3, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_mayflies', name: 'Mayflies', points: 3, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_waterpennies', name: 'Water Pennies', points: 3, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_watersnipe', name: 'Water Snipe', points: 3, category: 'Highly Sensitive' },
-  
-  // Sensitive (3 points each)
-  { field: 'macroinvertebrate_caddisfliesnetspinning', name: 'Caddisflies (Net-spinning)', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_rifflebeetles', name: 'Riffle Beetles', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_operculatesnails', name: 'Operculate Snails', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_blackflylarvae', name: 'Black Fly Larvae', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_craneflylarvae', name: 'Crane Fly Larvae', points: 3, category: 'Sensitive' },
-  
-  // Moderately Tolerant (2 points each)
-  { field: 'macroinvertebrate_hellgrammites', name: 'Hellgrammites', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_clamsmusselsnonnative', name: 'Clams and Mussels (Non-native)', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_crayfish', name: 'Crayfish', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_dragonflies', name: 'Dragonflies', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_flatworms', name: 'Flatworms', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_midges', name: 'Midges', points: 2, category: 'Moderately Tolerant' },
-  
-  // Tolerant (1 point each)
-  { field: 'macroinvertebrate_alderflies', name: 'Alderflies', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_scuds', name: 'Scuds', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_nonoperculatesnails', name: 'Non-operculate Snails', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_sowbugs', name: 'Sow Bugs', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_leeches', name: 'Leeches', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_damselflies', name: 'Damselflies', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_aquaticworms', name: 'Aquatic Worms', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_otheraquaticbeetles', name: 'Other Aquatic Beetles', points: 1, category: 'Tolerant' }
-];
-
-// Get found macroinvertebrates grouped by category
-const foundMacroinvertebrates = computed(() => {
-  if (!sampleData.value) return {};
-  
-  const categories = {};
-  
-  macroinvertebrates.forEach(macro => {
-    if (sampleData.value[macro.field]) {
-      if (!categories[macro.category]) {
-        categories[macro.category] = [];
-      }
-      categories[macro.category].push(macro);
-    }
-  });
-  
-  return categories;
-});
+// Scoring table, rating bands and colors live in utils/biologicalScoring.ts
+// (auto-imported) so the entry form and both report pages agree.
+const foundMacroinvertebrates = computed(() =>
+  computeBiologicalBreakdown(sampleData.value).rows.filter(r => r.count > 0)
+);
 
 // Initialize data
 onMounted(async () => {
@@ -290,24 +216,12 @@ onMounted(async () => {
       <!-- Main Content Grid -->
       <div class="space-y-6">
 
-        <!-- Biological Score Summary -->
+        <!-- Biological Score Summary + breakdown -->
         <UCard>
           <template #header>
             <h2 class="text-lg font-semibold">Biological Water Quality Score</h2>
           </template>
-          <div class="text-center">
-            <div class="mb-4">
-              <span class="text-4xl font-bold" :class="getBiologicalScoreClass(sampleData.biological_water_quality_score)">
-                {{ sampleData.biological_water_quality_score || 'Not calculated' }}
-              </span>
-            </div>
-            <div class="text-xl font-semibold mb-2" :class="getBiologicalScoreClass(sampleData.biological_water_quality_score)">
-              {{ getBiologicalScoreText(sampleData.biological_water_quality_score) }}
-            </div>
-            <div class="text-sm text-gray-600">
-              <p>Score ranges: Poor (&lt;19), Marginal (19-32), Fair (33-41), Good (&gt;41)</p>
-            </div>
-          </div>
+          <BiologicalScoreBreakdown :sample="sampleData" show-mismatch-note />
         </UCard>
 
         <!-- Participant Information -->
@@ -426,23 +340,18 @@ onMounted(async () => {
               <h2 class="text-lg font-semibold">Macroinvertebrates Found</h2>
             </template>
             <div class="space-y-4">
-              <div v-for="(organisms, category) in foundMacroinvertebrates" :key="category">
-                <h3 class="font-medium" :class="{
-                  'text-red-600': category === 'Highly Sensitive',
-                  'text-orange-600': category === 'Sensitive',
-                  'text-yellow-600': category === 'Moderately Tolerant',
-                  'text-green-600': category === 'Tolerant'
-                }">
-                  {{ category }} ({{ organisms[0].points }} point{{ organisms[0].points > 1 ? 's' : '' }} each)
+              <div v-for="group in foundMacroinvertebrates" :key="group.category">
+                <h3 class="font-medium" :class="getBiologicalCategoryClass(group.category)">
+                  {{ group.category }} ({{ group.points }} point{{ group.points > 1 ? 's' : '' }} each)
                 </h3>
                 <ul class="list-disc list-inside text-sm mt-1">
-                  <li v-for="organism in organisms" :key="organism.field">
+                  <li v-for="organism in group.organisms" :key="organism.field">
                     {{ organism.name }}
                   </li>
                 </ul>
               </div>
               
-              <div v-if="Object.keys(foundMacroinvertebrates).length === 0" class="text-gray-500">
+              <div v-if="foundMacroinvertebrates.length === 0" class="text-gray-500">
                 No macroinvertebrates were recorded for this assessment.
               </div>
             </div>

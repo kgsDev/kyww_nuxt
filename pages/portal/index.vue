@@ -71,8 +71,6 @@ const {
   highlightUserSites,
   zoomTo,
   toggleLayerVisibility, // Function to toggle layer visibility
-  searchSiteById, // Function to search sites by ID
-  siteSearchQuery: mapSearchQuery, // For map search
 } = useKYWWMap();
 
 //fetch data immediately
@@ -372,6 +370,9 @@ onMounted(async () => {
             </div>
           </div>
         </UCard>
+
+        <!-- Site Search -->
+        <PortalSiteSearch class="col-span-2" @zoom="handleZoom" />
 
         <UCard class="col-span-2">
         <template #header>

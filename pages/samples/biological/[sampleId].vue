@@ -25,57 +25,14 @@ const weatherflowConditions = {
   '6': 'Drought condition; not flowing'
 };
 
-// Point values match biological/index.vue's scoring, NOT the portal view page.
-const macroinvertebrates = [
-  { field: 'macroinvertebrate_musslesnative', name: 'Mussels (Native)', points: 4, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_stoneflies', name: 'Stoneflies', points: 4, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_caddisfliescasebuilding', name: 'Caddisflies (Case-building)', points: 4, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_mayflies', name: 'Mayflies', points: 4, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_waterpennies', name: 'Water Pennies', points: 4, category: 'Highly Sensitive' },
-  { field: 'macroinvertebrate_watersnipe', name: 'Water Snipe', points: 4, category: 'Highly Sensitive' },
-
-  { field: 'macroinvertebrate_caddisfliesnetspinning', name: 'Caddisflies (Net-spinning)', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_rifflebeetles', name: 'Riffle Beetles', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_operculatesnails', name: 'Operculate Snails', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_blackflylarvae', name: 'Black Fly Larvae', points: 3, category: 'Sensitive' },
-  { field: 'macroinvertebrate_craneflylarvae', name: 'Crane Fly Larvae', points: 3, category: 'Sensitive' },
-
-  { field: 'macroinvertebrate_hellgrammites', name: 'Hellgrammites', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_clamsmusselsnonnative', name: 'Clams and Mussels (Asian)', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_crayfish', name: 'Crayfish', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_dragonflies', name: 'Dragonflies', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_flatworms', name: 'Flatworms / Planaria', points: 2, category: 'Moderately Tolerant' },
-  { field: 'macroinvertebrate_midges', name: 'Midges / Chironomids', points: 2, category: 'Moderately Tolerant' },
-
-  { field: 'macroinvertebrate_alderflies', name: 'Alderflies', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_scuds', name: 'Scuds / Amphipods', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_nonoperculatesnails', name: 'Non-operculate Snails', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_sowbugs', name: 'Sow Bugs', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_leeches', name: 'Leeches', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_damselflies', name: 'Damselflies', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_aquaticworms', name: 'Aquatic Worms', points: 1, category: 'Tolerant' },
-  { field: 'macroinvertebrate_otheraquaticbeetles', name: 'Other Aquatic Beetles', points: 1, category: 'Tolerant' }
-];
-
-// Preserve category order rather than relying on key insertion order.
-const categoryOrder = ['Highly Sensitive', 'Sensitive', 'Moderately Tolerant', 'Tolerant'];
-
-const foundMacroinvertebrates = computed(() => {
-  if (!sampleData.value) return [];
-
-  return categoryOrder
-    .map(category => ({
-      category,
-      points: macroinvertebrates.find(m => m.category === category)?.points ?? 0,
-      organisms: macroinvertebrates.filter(
-        m => m.category === category && sampleData.value[m.field]
-      )
-    }))
-    .filter(group => group.organisms.length > 0);
-});
+// Scoring table, rating bands and colors live in utils/biologicalScoring.ts
+// (auto-imported) so the entry form and both report pages agree.
+const foundMacroinvertebrates = computed(() =>
+  computeBiologicalBreakdown(sampleData.value).rows.filter(r => r.count > 0)
+);
 
 const totalOrganismsFound = computed(() =>
-  foundMacroinvertebrates.value.reduce((acc, g) => acc + g.organisms.length, 0)
+  foundMacroinvertebrates.value.reduce((acc, g) => acc + g.count, 0)
 );
 
 const habitatZones = computed(() => {
@@ -89,32 +46,6 @@ const habitatZones = computed(() => {
     { label: 'Submerged Plants', present: !!sampleData.value.habitatzone_submergedplants }
   ];
 });
-
-// Weighted average, 1.00-4.00. Matches the scoring in biological/index.vue.
-const getBiologicalScoreText = (score) => {
-  const s = parseFloat(score);
-  if (isNaN(s) || s === 0) return 'Not calculated';
-  if (s >= 3.26) return 'Good';
-  if (s >= 2.51) return 'Fair';
-  if (s >= 1.76) return 'Marginal';
-  return 'Poor';
-};
-
-const getBiologicalScoreClass = (score) => {
-  const s = parseFloat(score);
-  if (isNaN(s) || s === 0) return 'text-gray-500';
-  if (s >= 3.26) return 'text-green-600 bg-green-100';
-  if (s >= 2.51) return 'text-yellow-600 bg-yellow-100';
-  if (s >= 1.76) return 'text-orange-600 bg-orange-100';
-  return 'text-red-600 bg-red-100';
-};
-
-const categoryClass = (category) => ({
-  'Highly Sensitive': 'text-green-700',
-  'Sensitive': 'text-lime-700',
-  'Moderately Tolerant': 'text-orange-700',
-  'Tolerant': 'text-red-700'
-}[category] || 'text-gray-700');
 
 // Field photos only. The scanned form is excluded because it commonly
 // carries handwritten volunteer names.
@@ -168,7 +99,7 @@ const fetchSampleData = async () => {
           'habitatzone_pools',
           'habitatzone_undercutbanks',
           'habitatzone_submergedplants',
-          ...macroinvertebrates.map(m => m.field)
+          ...MACROINVERTEBRATE_FIELDS
         ]
       })
     );
@@ -283,26 +214,7 @@ onMounted(async () => {
           <template #header>
             <h2 class="text-lg font-semibold">Biological Water Quality Score</h2>
           </template>
-          <div class="text-center">
-            <div class="mb-4">
-              <span class="text-4xl font-bold px-3 py-1 rounded" :class="getBiologicalScoreClass(sampleData.biological_water_quality_score)">
-                {{ sampleData.biological_water_quality_score || 'N/A' }}
-              </span>
-            </div>
-            <div class="text-xl font-semibold mb-2">
-              {{ getBiologicalScoreText(sampleData.biological_water_quality_score) }}
-            </div>
-            <div class="text-sm text-gray-600">
-              <p>
-                The score is a weighted average of the pollution sensitivity of the
-                organisms found, from 1.00 to 4.00.
-              </p>
-              <p class="mt-1">
-                Poor (1.00&ndash;1.75) &middot; Marginal (1.76&ndash;2.50) &middot;
-                Fair (2.51&ndash;3.25) &middot; Good (3.26&ndash;4.00)
-              </p>
-            </div>
-          </div>
+          <BiologicalScoreBreakdown :sample="sampleData" />
         </UCard>
 
         <!-- Participation Statistics -->
@@ -364,7 +276,7 @@ onMounted(async () => {
             </template>
             <div class="space-y-4">
               <div v-for="group in foundMacroinvertebrates" :key="group.category">
-                <h3 class="font-medium" :class="categoryClass(group.category)">
+                <h3 class="font-medium" :class="getBiologicalCategoryClass(group.category)">
                   {{ group.category }} ({{ group.points }} point{{ group.points > 1 ? 's' : '' }} each)
                 </h3>
                 <ul class="list-disc list-inside text-sm mt-1">

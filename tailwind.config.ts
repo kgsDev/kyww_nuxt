@@ -10,6 +10,7 @@ export default {
 		'./pages/**/*.vue',
 		'./app.vue',
 		'./plugins/**/*.{js,ts}',
+		'./utils/**/*.{js,ts}',
 		`./App.{js,ts,vue}`,
 		`./app.{js,ts,vue}`,
 		`./nuxt.config.{js,ts}`,

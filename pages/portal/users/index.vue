@@ -92,11 +92,110 @@
   const openUserModal = (user) => {
     selectedUser.value = user;
     showUserModal.value = true;
+    fetchUserSampleReports(user.id);
   };
 
   const closeUserModal = () => {
     showUserModal.value = false;
     selectedUser.value = null;
+  };
+
+  // ---- Sample report links for the user detail modal ----------------------
+  // Loaded per user when the modal opens (not for every user up front).
+  // Mirrors useBadges' fetchUserSamples: lead samples (volunteer_id) plus
+  // co-sampler participation via the *_directus_users join tables.
+  const SAMPLE_REPORT_TYPES = [
+    { key: 'stream',     label: 'Stream',     coll: 'base_samples',       join: 'base_samples_directus_users',       fk: 'base_samples_id',       path: '/portal/sample/',     badge: 'bg-orange-100 text-orange-800' },
+    { key: 'biological', label: 'Biological', coll: 'biological_samples', join: 'biological_samples_directus_users', fk: 'biological_samples_id', path: '/portal/biological/', badge: 'bg-purple-100 text-purple-800' },
+    { key: 'habitat',    label: 'Habitat',    coll: 'habitat_samples',    join: 'habitat_samples_directus_users',    fk: 'habitat_samples_id',    path: '/portal/habitat/',    badge: 'bg-pink-100 text-pink-800' },
+  ];
+
+  const userSampleReports = ref([]);        // [{ siteId, label, samples: [...] }]
+  const loadingUserReports = ref(false);
+  let userReportsRequest = 0;               // ignore stale responses if the admin switches users quickly
+
+  const fetchUserSampleReports = async (userId) => {
+    const requestId = ++userReportsRequest;
+    userSampleReports.value = [];
+    if (!userId) return;
+    loadingUserReports.value = true;
+
+    try {
+      const results = await Promise.all(SAMPLE_REPORT_TYPES.flatMap(t => [
+        useDirectus(readItems(t.coll, {
+          filter: { volunteer_id: { _eq: userId } },
+          fields: ['id', 'wwky_id', 'date'],
+          limit: -1
+        })),
+        useDirectus(readItems(t.join, {
+          filter: { directus_users_id: { _eq: userId } },
+          fields: [`${t.fk}.id`, `${t.fk}.wwky_id`, `${t.fk}.date`],
+          limit: -1
+        }))
+      ]));
+
+      const seen = new Set();
+      const samples = [];
+      results.forEach((rows, idx) => {
+        const type = SAMPLE_REPORT_TYPES[Math.floor(idx / 2)];
+        const isJoin = idx % 2 === 1;
+        for (const r of (rows || [])) {
+          const smp = isJoin ? r[type.fk] : r;
+          if (!smp || smp.id == null) continue;
+          const key = `${type.key}:${smp.id}`;
+          if (seen.has(key)) continue;       // lead + join for same sample → keep once (lead rows come first)
+          seen.add(key);
+          samples.push({
+            key,
+            id: smp.id,
+            siteId: smp.wwky_id,
+            date: smp.date,
+            type,
+            role: isJoin ? 'Co-sampler' : 'Lead'
+          });
+        }
+      });
+
+      // Site names: a single user's site list is small, so an _in filter is safe here.
+      const siteIds = [...new Set(samples.map(x => x.siteId).filter(v => v != null))];
+      const siteMap = new Map();
+      if (siteIds.length > 0) {
+        const siteRows = await useDirectus(readItems('wwky_sites', {
+          filter: { wwkyid_pk: { _in: siteIds } },
+          fields: ['wwkyid_pk', 'stream_name', 'description'],
+          limit: -1
+        }));
+        (siteRows || []).forEach(site => siteMap.set(site.wwkyid_pk, site));
+      }
+
+      const bySite = new Map();
+      for (const smp of samples) {
+        if (!bySite.has(smp.siteId)) {
+          const site = siteMap.get(smp.siteId);
+          const name = site?.stream_name || site?.description || 'Unnamed site';
+          bySite.set(smp.siteId, { siteId: smp.siteId, label: `${smp.siteId}: ${name}`, samples: [] });
+        }
+        bySite.get(smp.siteId).samples.push(smp);
+      }
+
+      const grouped = [...bySite.values()];
+      grouped.forEach(g => g.samples.sort((a, b) => new Date(b.date) - new Date(a.date)));
+      // Most recently sampled site first
+      grouped.sort((a, b) => new Date(b.samples[0]?.date || 0) - new Date(a.samples[0]?.date || 0));
+
+      if (requestId === userReportsRequest) userSampleReports.value = grouped;
+    } catch (err) {
+      console.error('Error fetching sample reports for user:', err);
+    } finally {
+      if (requestId === userReportsRequest) loadingUserReports.value = false;
+    }
+  };
+
+  const formatReportDate = (date) => {
+    if (!date) return 'No date';
+    // Date-only strings parse as UTC; force noon so the day doesn't shift in US time zones.
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`) : new Date(date);
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   // Table columns configuration - Compact design with stacked info
@@ -1528,7 +1627,7 @@
 
             <!-- Sampling Activity -->
             <div>
-              <h4 class="font-medium text-gray-900 mb-2">{{ currentYear }} Sampling Activity</h4>
+              <h4 class="font-medium text-gray-900 mb-2">Stream Sampling Activity (all years, as lead)</h4>
               <div class="bg-blue-50 p-4 rounded">
                 <div class="grid grid-cols-2 gap-4 mb-3">
                   <div>
@@ -1540,12 +1639,49 @@
                     <p class="text-2xl font-bold text-blue-600">{{ getUserUniqueSites(selectedUser.id).length }}</p>
                   </div>
                 </div>
-                <div v-if="getUserUniqueSites(selectedUser.id).length > 0">
-                  <p class="text-blue-700 text-sm font-medium mb-1">Sites:</p>
-                  <div class="text-blue-600 text-sm space-y-1">
-                    <div v-for="site in getUserUniqueSites(selectedUser.id)" :key="site">
-                      {{ site }}
-                    </div>
+              </div>
+            </div>
+
+            <!-- Sample Reports by Site -->
+            <div>
+              <h4 class="font-medium text-gray-900 mb-2">
+                Sample Reports by Site
+                <span v-if="!loadingUserReports && userSampleReports.length" class="text-sm font-normal text-gray-500">
+                  ({{ userSampleReports.reduce((n, g) => n + g.samples.length, 0) }} reports at {{ userSampleReports.length }} site{{ userSampleReports.length === 1 ? '' : 's' }}, incl. co-sampling)
+                </span>
+              </h4>
+
+              <div v-if="loadingUserReports" class="flex items-center text-sm text-gray-500 py-2">
+                <ULoadingIcon class="mr-2" /> Loading sample reports...
+              </div>
+
+              <p v-else-if="userSampleReports.length === 0" class="text-sm text-gray-500">
+                No sample reports found for this user.
+              </p>
+
+              <div v-else class="border border-gray-200 rounded divide-y divide-gray-200 max-h-96 overflow-y-auto">
+                <div v-for="group in userSampleReports" :key="group.siteId" class="p-3">
+                  <NuxtLink
+                    :to="`/portal/sites/${group.siteId}`"
+                    class="font-medium text-blue-700 hover:underline"
+                    @click="closeUserModal"
+                  >
+                    {{ group.label }}
+                  </NuxtLink>
+                  <div class="flex flex-wrap gap-2 mt-2">
+                    <NuxtLink
+                      v-for="smp in group.samples"
+                      :key="smp.key"
+                      :to="`${smp.type.path}${smp.id}`"
+                      class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:ring-2 hover:ring-blue-300"
+                      :class="smp.type.badge"
+                      :title="`${smp.type.label} sample #${smp.id} (${smp.role})`"
+                      @click="closeUserModal"
+                    >
+                      <span class="font-semibold">{{ smp.type.label }}</span>
+                      <span>{{ formatReportDate(smp.date) }}</span>
+                      <span v-if="smp.role === 'Co-sampler'" class="italic opacity-75">(co)</span>
+                    </NuxtLink>
                   </div>
                 </div>
               </div>

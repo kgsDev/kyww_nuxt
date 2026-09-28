@@ -1077,15 +1077,8 @@ onMounted(async () => {
                   </td>
                   <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500">{{ sample.biological_water_quality_score || 'Not calculated' }}</td>
                   <td class="px-3 py-4 whitespace-nowrap text-sm">
-                    <span v-if="sample.biological_water_quality_score" :class="{
-                      'text-red-600 font-medium': sample.biological_water_quality_score < 19,
-                      'text-orange-600 font-medium': sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32,
-                      'text-yellow-600 font-medium': sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41,
-                      'text-green-600 font-medium': sample.biological_water_quality_score > 41
-                    }">
-                      {{ sample.biological_water_quality_score < 19 ? 'Poor' : 
-                        sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32 ? 'Marginal' :
-                        sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41 ? 'Fair' : 'Good' }}
+                    <span v-if="sample.biological_water_quality_score" class="font-medium" :class="getBiologicalRatingTextClass(sample.biological_water_quality_score)">
+                      {{ getBiologicalRating(sample.biological_water_quality_score) }}
                     </span>
                     <span v-else class="text-gray-500">—</span>
                   </td>
@@ -1134,15 +1127,8 @@ onMounted(async () => {
                 <div><span class="font-medium">Bio Score:</span> {{ sample.biological_water_quality_score || 'Not calculated' }}</div>
                 <div v-if="sample.biological_water_quality_score">
                   <span class="font-medium">Quality:</span> 
-                  <span :class="{
-                    'text-red-600': sample.biological_water_quality_score < 19,
-                    'text-orange-600': sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32,
-                    'text-yellow-600': sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41,
-                    'text-green-600': sample.biological_water_quality_score > 41
-                  }">
-                    {{ sample.biological_water_quality_score < 19 ? 'Poor' : 
-                      sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32 ? 'Marginal' :
-                      sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41 ? 'Fair' : 'Good' }}
+                  <span :class="getBiologicalRatingTextClass(sample.biological_water_quality_score)">
+                    {{ getBiologicalRating(sample.biological_water_quality_score) }}
                   </span>
                 </div>
                 <div><span class="font-medium">Weather/Flow:</span> {{ sample.weather_flow || 'Not recorded' }}</div>
@@ -1183,15 +1169,8 @@ onMounted(async () => {
                   <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-900">{{ sample.volunteer_id?.first_name }} {{ sample.volunteer_id?.last_name }}</td>
                   <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500">{{ sample.biological_water_quality_score || 'Not calculated' }}</td>
                   <td class="px-3 py-4 whitespace-nowrap text-sm">
-                    <span v-if="sample.biological_water_quality_score" :class="{
-                      'text-red-600 font-medium': sample.biological_water_quality_score < 19,
-                      'text-orange-600 font-medium': sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32,
-                      'text-yellow-600 font-medium': sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41,
-                      'text-green-600 font-medium': sample.biological_water_quality_score > 41
-                    }">
-                      {{ sample.biological_water_quality_score < 19 ? 'Poor' : 
-                        sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32 ? 'Marginal' :
-                        sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41 ? 'Fair' : 'Good' }}
+                    <span v-if="sample.biological_water_quality_score" class="font-medium" :class="getBiologicalRatingTextClass(sample.biological_water_quality_score)">
+                      {{ getBiologicalRating(sample.biological_water_quality_score) }}
                     </span>
                     <span v-else class="text-gray-500">—</span>
                   </td>
@@ -1223,15 +1202,8 @@ onMounted(async () => {
                 <div><span class="font-medium">Bio Score:</span> {{ sample.biological_water_quality_score || 'Not calculated' }}</div>
                 <div v-if="sample.biological_water_quality_score">
                   <span class="font-medium">Quality:</span> 
-                  <span :class="{
-                    'text-red-600': sample.biological_water_quality_score < 19,
-                    'text-orange-600': sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32,
-                    'text-yellow-600': sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41,
-                    'text-green-600': sample.biological_water_quality_score > 41
-                  }">
-                    {{ sample.biological_water_quality_score < 19 ? 'Poor' : 
-                      sample.biological_water_quality_score >= 19 && sample.biological_water_quality_score <= 32 ? 'Marginal' :
-                      sample.biological_water_quality_score > 32 && sample.biological_water_quality_score <= 41 ? 'Fair' : 'Good' }}
+                  <span :class="getBiologicalRatingTextClass(sample.biological_water_quality_score)">
+                    {{ getBiologicalRating(sample.biological_water_quality_score) }}
                   </span>
                 </div>
               </div>
