@@ -154,22 +154,31 @@ const getPhotoLabel = (type: string) => {
   return labels[type] || 'Photo';
 };
 
-// Get biological score interpretation
+// Weighted average, 1.00-4.00. Matches the scoring in biological/index.vue.
 const getBiologicalScoreText = (score) => {
-  if (!score) return 'Not calculated';
-  if (score < 19) return 'Poor';
-  if (score >= 19 && score <= 32) return 'Marginal';
-  if (score > 32 && score <= 41) return 'Fair';
-  return 'Good';
+  const s = parseFloat(score);
+  if (isNaN(s) || s === 0) return 'Not calculated';
+  if (s >= 3.26) return 'Good';
+  if (s >= 2.51) return 'Fair';
+  if (s >= 1.76) return 'Marginal';
+  return 'Poor';
 };
 
 const getBiologicalScoreClass = (score) => {
-  if (!score) return '';
-  if (score < 19) return 'text-red-600 bg-red-100';
-  if (score >= 19 && score <= 32) return 'text-orange-600 bg-orange-100';
-  if (score > 32 && score <= 41) return 'text-yellow-600 bg-yellow-100';
-  return 'text-green-600 bg-green-100';
+  const s = parseFloat(score);
+  if (isNaN(s) || s === 0) return 'text-gray-500';
+  if (s >= 3.26) return 'text-green-600 bg-green-100';
+  if (s >= 2.51) return 'text-yellow-600 bg-yellow-100';
+  if (s >= 1.76) return 'text-orange-600 bg-orange-100';
+  return 'text-red-600 bg-red-100';
 };
+
+const categoryClass = (category) => ({
+  'Highly Sensitive': 'text-green-700',
+  'Sensitive': 'text-lime-700',
+  'Moderately Tolerant': 'text-orange-700',
+  'Tolerant': 'text-red-700'
+}[category] || 'text-gray-700');
 
 // Macroinvertebrate data structure
 const macroinvertebrates = [
