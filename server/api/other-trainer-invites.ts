@@ -23,7 +23,8 @@ export default defineEventHandler(async (event) => {
         `${config.public.directusUrl}/items/user_invites?` +
         `filter[trainer_id][_neq]=${userId}&` +
         `fields=id,email,invite_sent_at,training_date,training_location,invite_token,trainer_id,training_field_chemistry,training_r_card,training_habitat,training_biological&` +
-        `sort=-invite_sent_at`,
+        `sort=-invite_sent_at&` +
+        `limit=-1`,
         {
           headers: getDirectusHeaders(config),
         }
