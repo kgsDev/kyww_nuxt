@@ -5,6 +5,11 @@
 import { useResultsMap, type ResultsView } from '~/composables/useResultsMap';
 import { RESULTS_PARAMS, GRADE_CLASSES, gradeColor, type ResultsParam } from '~/utils/resultsMapConfig';
 import { buildReportHtml, printHtml, type ReportMap } from '~/utils/resultsReport';
+import { renderReportCharts, visitsOf } from '~/utils/resultsCharts';
+import { gradeOf } from '~/utils/resultsGrades';
+import {
+  siteSummaryColumns, eventColumns, participationColumns, areaColumns, isNotableVisit,
+} from '~/utils/resultsColumns';
 
 definePageMeta({ layout: 'info' });
 useHead({ title: 'Water Quality Results | Kentucky Watershed Watch' });
@@ -23,7 +28,6 @@ const yearTo = ref<number>(Number(q.yto) || year.value);
 const dateFrom = ref<string>(String(q.from || `${year.value}-01-01`));
 const dateTo = ref<string>(String(q.to || `${year.value}-12-31`));
 const months = ref<number[]>(String(q.months || '').split(',').map(Number).filter(m => m >= 1 && m <= 12));
-const legacy = ref(q.legacy === '1');
 const minSamples = ref(Number(q.min) || 1);
 const param = ref<ResultsParam>((q.param as ResultsParam) || 'wqi');
 const viewMode = ref<ResultsView>((q.view as ResultsView) || 'both');
@@ -48,21 +52,19 @@ const periodLabel = computed(() => {
 const apiQuery = computed(() => ({
   ...range.value,
   months: months.value.length ? [...months.value].sort((a, b) => a - b).join(',') : undefined,
-  legacy: legacy.value ? '1' : undefined,
   minSamples: minSamples.value > 1 ? String(minSamples.value) : undefined,
 }));
 
 const { data, pending, error } = await useFetch<any>('/api/results', { query: apiQuery, server: false });
 
 // Keep the URL in sync (shareable / bookmarkable views).
-watch([periodMode, year, yearFrom, yearTo, dateFrom, dateTo, months, legacy, minSamples, param, viewMode], () => {
+watch([periodMode, year, yearFrom, yearTo, dateFrom, dateTo, months, minSamples, param, viewMode], () => {
   router.replace({ query: {
     mode: periodMode.value,
     ...(periodMode.value === 'year' ? { year: String(year.value) } : {}),
     ...(periodMode.value === 'range' ? { yfrom: String(yearFrom.value), yto: String(yearTo.value) } : {}),
     ...(periodMode.value === 'custom' ? { from: dateFrom.value, to: dateTo.value } : {}),
     ...(months.value.length ? { months: months.value.join(',') } : {}),
-    ...(legacy.value ? { legacy: '1' } : {}),
     ...(minSamples.value > 1 ? { min: String(minSamples.value) } : {}),
     param: param.value, view: viewMode.value,
   } });
@@ -90,39 +92,70 @@ watch(data, d => { if (d && resultsMap.ready.value) resultsMap.setData(d); });
 watch([param, viewMode], () => resultsMap.applyTheme(param.value, viewMode.value), { immediate: true });
 
 // ---- Tables ------------------------------------------------------------------------
-const tab = ref<'best' | 'worst' | 'notable' | 'participation' | 'areas'>('best');
-const tabs = [
-  { id: 'best', label: 'Best 10 sites' }, { id: 'worst', label: 'Worst 10 sites' },
-  { id: 'notable', label: 'Notable results' }, { id: 'participation', label: 'Participation' },
-  { id: 'areas', label: 'Grades by area' },
-] as const;
+type Tab = 'sites' | 'events' | 'participation' | 'areas' | 'charts';
+const tab = ref<Tab>('sites');
+const tabs: { id: Tab; label: string }[] = [
+  { id: 'sites', label: 'Site summaries' }, { id: 'events', label: 'Site event results' },
+  { id: 'participation', label: 'Participation' }, { id: 'areas', label: 'Grades by area' },
+  { id: 'charts', label: 'Charts' },
+];
+const periodSlug = computed(() => periodLabel.value.replace(/[^0-9A-Za-z]+/g, '-').replace(/^-|-$/g, ''));
+
+// Site summaries: every site, averages for the period, ranked by WQI.
+const siteRows = computed(() => {
+  const list = (data.value?.sites?.features || []).map((f: any) => ({ ...f.properties }));
+  [...list].filter((r: any) => r.wqi != null)
+    .sort((a: any, b: any) => b.wqi - a.wqi || b.wqi_n - a.wqi_n)
+    .forEach((r: any, i: number) => { r.rank = i + 1; });
+  return list;
+});
+
+// Site event results: every visit, with the site's stream/basin/county joined in.
+const thresholds = computed(() => data.value?.notable?.thresholds);
+const notableOnly = ref(false);
+const eventRows = computed(() => {
+  const sites = new Map(siteRows.value.map((s: any) => [s.site_id, s]));
+  const rows = visitsOf(data.value).map((v: any) => {
+    const s: any = sites.get(v.site_id) || {};
+    return { ...v, stream_name: s.stream_name, basin: s.basin, county: s.county, wqi_grade: gradeOf(v.wqi) };
+  });
+  return notableOnly.value && thresholds.value ? rows.filter((r: any) => isNotableVisit(r, thresholds.value)) : rows;
+});
+
 const areaKind = ref<'huc12' | 'basins' | 'counties'>('huc12');
 const areaRows = computed(() => {
   const d = data.value; if (!d) return [];
   if (areaKind.value === 'basins') return d.basins.map((r: any) => ({ ...r, name: r.basin }));
   if (areaKind.value === 'counties') return d.counties.map((r: any) => ({ ...r, name: r.county }));
-  return [...d.huc12].map((r: any) => ({ ...r, name: r.huc12_name || r.huc12 }))
-    .sort((a: any, b: any) => (a.basin || '').localeCompare(b.basin || '') || a.name.localeCompare(b.name));
+  return d.huc12.map((r: any) => ({ ...r, name: r.huc12_name || r.huc12 }));
 });
 
-const notableBlocks = computed(() => {
-  const t = data.value?.notable?.thresholds; if (!t) return [];
-  return [
-    { key: 'ph', title: `pH ≤ ${t.phLow} or ≥ ${t.phHigh} SU`, val: (r: any) => fmt1(r.value) },
-    { key: 'do', title: `Dissolved oxygen ≤ ${t.doLow} mg/L`, val: (r: any) => `${r.frequency}× (min ${fmt1(r.min)})` },
-    { key: 'cond', title: `Conductivity ≥ ${fmt0(t.condHigh)} µS/cm`, val: (r: any) => fmt0(r.value) },
-    { key: 'ecoli', title: `E. coli ≥ ${fmt0(t.ecoliHigh)} MPN`, val: (r: any) => fmt0(r.value) },
-  ];
-});
+// Clicking a site ID or watershed name zooms the map to it and opens its popup.
+async function showSite(id: number) {
+  if (viewMode.value === 'huc12') viewMode.value = 'both';
+  mapEl.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await resultsMap.zoomToSite(id);
+}
+async function showHuc(code: string) {
+  if (viewMode.value === 'sites') viewMode.value = 'both';
+  mapEl.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await resultsMap.zoomToHuc(code);
+}
 
 const fmt0 = (v: any) => (v == null ? '–' : Math.round(Number(v)).toLocaleString());
-const fmt1 = (v: any) => (v == null ? '–' : Number(v).toFixed(1));
-const badgeStyle = (g?: string | null) => ({ backgroundColor: gradeColor(g ? g[0] : null) });
+
+// Column sets (stable objects so the tables don't rebuild on every render).
+const siteCols = siteSummaryColumns();
+const eventCols = computed(() => (thresholds.value ? eventColumns(thresholds.value) : []));
+const basinPartCols = participationColumns('Basin', true);
+const countyPartCols = participationColumns('County', false);
+const areaCols = computed(() => areaColumns(areaKind.value));
 
 // ---- PDF report --------------------------------------------------------------------
 const reportOpen = ref(false);
 const reportBusy = ref(false);
 const reportStatus = ref('');
+const reportIncludeCharts = ref(true);
 const reportMaps = ref(
   [
     { key: 'sites-wqi', mode: 'sites' as ResultsView, param: 'wqi' as ResultsParam, on: true },
@@ -151,8 +184,13 @@ async function buildReport() {
         dataUrl: await resultsMap.capture(m.param, m.mode),
       });
     }
+    let charts;
+    if (reportIncludeCharts.value) {
+      reportStatus.value = 'Rendering charts…';
+      charts = await renderReportCharts(data.value);
+    }
     reportStatus.value = 'Opening print dialog — choose “Save as PDF”…';
-    await printHtml(buildReportHtml(data.value, periodLabel.value, shots));
+    await printHtml(buildReportHtml(data.value, periodLabel.value, shots, charts));
     reportOpen.value = false;
   } catch (e: any) {
     reportStatus.value = `Report failed: ${e?.message || e}`;
@@ -171,6 +209,7 @@ async function buildReport() {
         <h1 class="text-2xl font-bold text-gray-900">Water Quality Results</h1>
         <p class="text-sm text-gray-600">
           Grades for pH, dissolved oxygen, conductivity, <i>E. coli</i> and the Water Quality Index, by site and watershed.
+          <NuxtLink to="/results/help" class="ml-1 text-blue-700 hover:underline whitespace-nowrap" target="_blank">How to read these results →</NuxtLink>
         </p>
       </div>
       <button
@@ -223,9 +262,6 @@ async function buildReport() {
         </div>
         <details class="text-xs text-gray-600">
           <summary class="cursor-pointer">Advanced</summary>
-          <label class="flex items-center gap-2 mt-2">
-            <input v-model="legacy" type="checkbox"> Use 2025 spreadsheet scoring (reproduces published report)
-          </label>
           <label class="flex items-center gap-2 mt-1">
             Minimum scored visits to rank a site
             <input v-model.number="minSamples" type="number" min="1" max="20" class="w-14 border border-gray-300 rounded px-1">
@@ -283,83 +319,57 @@ async function buildReport() {
           @click="tab = t.id">{{ t.label }}</button>
       </nav>
 
-      <div class="p-4 overflow-x-auto">
-        <!-- Best / worst -->
-        <template v-if="tab === 'best' || tab === 'worst'">
-          <table class="min-w-full text-sm">
-            <thead class="bg-gray-50 text-left text-xs text-gray-600">
-              <tr>
-                <th class="px-2 py-1">Site</th><th class="px-2 py-1">Stream</th><th class="px-2 py-1">Basin</th><th class="px-2 py-1">County</th>
-                <th class="px-2 py-1 text-right">Visits</th>
-                <th class="px-2 py-1 text-right">pH</th><th class="px-2 py-1 text-right">pH QI</th>
-                <th class="px-2 py-1 text-right">DO</th><th class="px-2 py-1 text-right">DO QI</th>
-                <th class="px-2 py-1 text-right">Cond.</th><th class="px-2 py-1 text-right">Cond. QI</th>
-                <th class="px-2 py-1 text-right"><i>E. coli</i></th><th class="px-2 py-1 text-right"><i>E. coli</i> QI</th>
-                <th class="px-2 py-1 text-right">WQI</th><th class="px-2 py-1">Grade</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="s in (tab === 'best' ? data.best10 : data.worst10)" :key="s.site_id" class="border-t border-gray-100">
-                <td class="px-2 py-1"><NuxtLink :to="`/sites/${s.site_id}`" class="text-blue-700 hover:underline">{{ s.site_id }}</NuxtLink></td>
-                <td class="px-2 py-1">{{ s.stream_name }}</td><td class="px-2 py-1">{{ s.basin }}</td><td class="px-2 py-1">{{ s.county }}</td>
-                <td class="px-2 py-1 text-right">{{ s.events }}</td>
-                <td class="px-2 py-1 text-right">{{ fmt1(s.ph) }}</td><td class="px-2 py-1 text-right">{{ fmt0(s.ph_qi) }}</td>
-                <td class="px-2 py-1 text-right">{{ fmt1(s.do) }}</td><td class="px-2 py-1 text-right">{{ fmt0(s.do_qi) }}</td>
-                <td class="px-2 py-1 text-right">{{ fmt0(s.cond) }}</td><td class="px-2 py-1 text-right">{{ fmt0(s.cond_qi) }}</td>
-                <td class="px-2 py-1 text-right">{{ fmt0(s.ecoli) }}</td><td class="px-2 py-1 text-right">{{ fmt0(s.ecoli_qi) }}</td>
-                <td class="px-2 py-1 text-right font-semibold">{{ fmt0(s.wqi) }}</td>
-                <td class="px-2 py-1"><span class="inline-block min-w-[2rem] text-center rounded px-1 font-semibold" :style="badgeStyle(s.wqi_grade)">{{ s.wqi_grade }}</span></td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-if="data.tiesAtCutoff?.[tab]" class="mt-2 text-xs text-gray-500">
-            Other sites tie with the 10th-place WQI; ties are ordered by number of scored visits.
+      <div class="p-4">
+        <!-- Site summaries -->
+        <template v-if="tab === 'sites'">
+          <p class="mb-2 text-xs text-gray-500">
+            One row per site: the average of every visit in {{ periodLabel }}. Each QI is the mean of the visit QIs, not the QI of the mean value.
+            Sort by any column (e.g. WQI for best/worst); filter with the boxes under the headers; click a site number to show it on the map.
           </p>
+          <ResultsDataTable
+            :columns="siteCols" :rows="siteRows" :row-key="r => r.site_id"
+            :initial-sort="{ key: 'wqi', dir: 'desc' }" :csv-name="`kyww-site-summaries-${periodSlug}`"
+            @site="showSite" />
         </template>
 
-        <!-- Notable -->
-        <div v-else-if="tab === 'notable'" class="grid gap-6 md:grid-cols-2">
-          <div v-for="blk in notableBlocks" :key="blk.key">
-            <h3 class="font-semibold text-gray-800 mb-1">{{ blk.title }} <span class="text-gray-400 font-normal">({{ data.notable[blk.key].length }})</span></h3>
-            <table class="min-w-full text-sm">
-              <tbody>
-                <tr v-for="(r, i) in data.notable[blk.key]" :key="i" class="border-t border-gray-100">
-                  <td class="px-2 py-1">{{ r.site_id }}</td><td class="px-2 py-1">{{ r.stream_name }}</td>
-                  <td class="px-2 py-1 text-gray-500">{{ r.basin }} · {{ r.county }}</td>
-                  <td class="px-2 py-1 text-gray-500">{{ r.date ? String(r.date).slice(0, 10) : '' }}</td>
-                  <td class="px-2 py-1 text-right font-medium">{{ blk.val(r) }}</td>
-                </tr>
-                <tr v-if="!data.notable[blk.key].length"><td class="px-2 py-1 text-gray-400">None in this period.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <!-- Site event results -->
+        <template v-else-if="tab === 'events'">
+          <p class="mb-2 text-xs text-gray-500">
+            Every visit in {{ periodLabel }}. Values that meet a notable-result threshold are highlighted
+            (pH ≤ {{ thresholds.phLow }} or ≥ {{ thresholds.phHigh }}, DO ≤ {{ thresholds.doLow }} mg/L,
+            conductivity ≥ {{ fmt0(thresholds.condHigh) }} µS/cm, <i>E. coli</i> ≥ {{ fmt0(thresholds.ecoliHigh) }}).
+            A dash means not measured.
+          </p>
+          <ResultsDataTable
+            :columns="eventCols" :rows="eventRows" :row-key="(r, i) => `${r.site_id}-${r.date}-${i}`"
+            :initial-sort="{ key: 'date', dir: 'desc' }" :csv-name="`kyww-site-event-results-${periodSlug}`"
+            flag-title="Meets a notable-result threshold" @site="showSite">
+            <template #toolbar>
+              <label class="inline-flex items-center gap-1">
+                <input v-model="notableOnly" type="checkbox"> Notable results only
+              </label>
+            </template>
+          </ResultsDataTable>
+        </template>
 
         <!-- Participation -->
-        <div v-else-if="tab === 'participation'" class="space-y-6">
-          <div v-for="blk in [{ title: 'By river basin', rows: data.participation.byBasin, vol: true }, { title: 'By county', rows: data.participation.byCounty, vol: false }]" :key="blk.title">
-            <h3 class="font-semibold text-gray-800 mb-1">{{ blk.title }}</h3>
-            <table class="min-w-full text-sm">
-              <thead class="bg-gray-50 text-left text-xs text-gray-600">
-                <tr>
-                  <th class="px-2 py-1">{{ blk.vol ? 'Basin' : 'County' }}</th>
-                  <th v-if="blk.vol" class="px-2 py-1 text-right">Active volunteers</th>
-                  <th class="px-2 py-1 text-right">Sites</th><th class="px-2 py-1 text-right">Chemistry visits</th>
-                  <th class="px-2 py-1 text-right">Biological</th><th class="px-2 py-1 text-right">Habitat</th>
-                  <th class="px-2 py-1 text-right">Hours</th><th class="px-2 py-1 text-right">Miles</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in blk.rows" :key="r.name" class="border-t border-gray-100">
-                  <td class="px-2 py-1">{{ r.name }}</td>
-                  <td v-if="blk.vol" class="px-2 py-1 text-right">{{ fmt0(r.volunteers) }}</td>
-                  <td class="px-2 py-1 text-right">{{ fmt0(r.sites) }}</td><td class="px-2 py-1 text-right">{{ fmt0(r.visits) }}</td>
-                  <td class="px-2 py-1 text-right">{{ fmt0(r.biological_visits) }}</td><td class="px-2 py-1 text-right">{{ fmt0(r.habitat_visits) }}</td>
-                  <td class="px-2 py-1 text-right">{{ fmt0(r.hours) }}</td><td class="px-2 py-1 text-right">{{ fmt0(r.miles) }}</td>
-                </tr>
-              </tbody>
-            </table>
+        <div v-else-if="tab === 'participation'" class="space-y-8">
+          <div>
+            <h3 class="font-semibold text-gray-800 mb-1">By river basin</h3>
+            <ResultsDataTable
+              :columns="basinPartCols" :rows="data.participation.byBasin" :row-key="r => r.name"
+              :initial-sort="{ key: 'name', dir: 'asc' }" :csv-name="`kyww-participation-basins-${periodSlug}`" :page-size="0" />
           </div>
+          <div>
+            <h3 class="font-semibold text-gray-800 mb-1">By county</h3>
+            <ResultsDataTable
+              :columns="countyPartCols" :rows="data.participation.byCounty" :row-key="r => r.name"
+              :initial-sort="{ key: 'name', dir: 'asc' }" :csv-name="`kyww-participation-counties-${periodSlug}`" :page-size="0" />
+          </div>
+          <p class="text-xs text-gray-500">
+            Totals: {{ fmt0(data.participation.totals.volunteers) }} active volunteers, {{ fmt0(data.participation.totals.hours) }} volunteer hours,
+            {{ fmt0(data.participation.totals.miles) }} miles driven (chemistry, biological and habitat visits combined).
+          </p>
         </div>
 
         <!-- Grades by area -->
@@ -369,28 +379,17 @@ async function buildReport() {
             <button :class="areaKind === 'basins' ? 'bg-gray-800 text-white px-3 py-1' : 'bg-white text-gray-700 px-3 py-1'" @click="areaKind = 'basins'">Basins</button>
             <button :class="areaKind === 'counties' ? 'bg-gray-800 text-white px-3 py-1' : 'bg-white text-gray-700 px-3 py-1'" @click="areaKind = 'counties'">Counties</button>
           </div>
-          <table class="min-w-full text-sm">
-            <thead class="bg-gray-50 text-left text-xs text-gray-600">
-              <tr>
-                <th class="px-2 py-1">Name</th><th v-if="areaKind === 'huc12'" class="px-2 py-1">Basin</th>
-                <th class="px-2 py-1 text-right">Sites</th><th class="px-2 py-1 text-right">Visits</th>
-                <th v-for="p in RESULTS_PARAMS" :key="p.id" class="px-2 py-1">{{ p.short }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="r in areaRows" :key="r.name" class="border-t border-gray-100">
-                <td class="px-2 py-1">{{ r.name }}</td><td v-if="areaKind === 'huc12'" class="px-2 py-1 text-gray-500">{{ r.basin }}</td>
-                <td class="px-2 py-1 text-right">{{ r.sites }}</td><td class="px-2 py-1 text-right">{{ r.events }}</td>
-                <td v-for="p in RESULTS_PARAMS" :key="p.id" class="px-2 py-1">
-                  <span v-if="r[`${p.id}_grade`]" class="inline-block min-w-[2rem] text-center rounded px-1 font-semibold" :style="badgeStyle(r[`${p.id}_grade`])">{{ r[`${p.id}_grade`] }}</span>
-                  <span v-else class="text-gray-300">–</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <ResultsDataTable
+            :key="areaKind"
+            :columns="areaCols" :rows="areaRows" :row-key="r => r.huc12 || r.name"
+            :initial-sort="{ key: 'name', dir: 'asc' }" :csv-name="`kyww-grades-${areaKind}-${periodSlug}`" :page-size="0"
+            @huc="showHuc" />
         </div>
 
-        <div class="mt-4 flex flex-wrap gap-3 text-xs text-gray-600">
+        <!-- Charts -->
+        <ResultsCharts v-else-if="tab === 'charts'" :data="data" :param="param" />
+
+        <div v-if="tab !== 'charts' && tab !== 'participation'" class="mt-4 flex flex-wrap gap-3 text-xs text-gray-600">
           <span v-for="g in GRADE_CLASSES" :key="g.cls" class="inline-flex items-center gap-1">
             <span class="inline-block w-3 h-3 border border-gray-500" :style="{ backgroundColor: g.color }" />{{ g.label }}
           </span>
@@ -402,12 +401,15 @@ async function buildReport() {
     <div v-if="reportOpen" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" @click.self="!reportBusy && (reportOpen = false)">
       <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-5 space-y-3">
         <h2 class="text-lg font-semibold">PDF report — {{ periodLabel }}</h2>
-        <p class="text-sm text-gray-600">Pick the maps to include. Tables (best/worst sites, notable results, participation, grades by area) are always included.</p>
+        <p class="text-sm text-gray-600">Pick the maps to include. Tables (best/worst sites, notable results, participation, grades by area) are always included. Pages are landscape.</p>
         <div class="space-y-1 max-h-72 overflow-y-auto">
           <label v-for="m in availableReportMaps" :key="m.key" class="flex items-center gap-2 text-sm">
             <input v-model="m.on" type="checkbox" :disabled="reportBusy"> {{ mapTitle(m) }}
           </label>
         </div>
+        <label class="flex items-center gap-2 text-sm border-t border-gray-200 pt-2">
+          <input v-model="reportIncludeCharts" type="checkbox" :disabled="reportBusy"> Include charts (quality-index curves, grade summaries, basin WQI)
+        </label>
         <p v-if="reportStatus" class="text-sm text-blue-800">{{ reportStatus }}</p>
         <div class="flex justify-end gap-2">
           <button class="px-3 py-1.5 text-sm rounded border border-gray-300" :disabled="reportBusy" @click="reportOpen = false">Cancel</button>

@@ -9,7 +9,9 @@ export default defineEventHandler(async () => {
   try {
     const rows = await sql`
       SELECT DISTINCT EXTRACT(YEAR FROM "date")::int AS y
-      FROM public.base_samples WHERE "date" IS NOT NULL ORDER BY y DESC`;
+      FROM public.base_samples
+      WHERE "date" >= DATE '1985-01-01' AND "date" < CURRENT_DATE + 1   -- ignore mistyped years
+      ORDER BY y DESC`;
     const years = rows.map((r: any) => r.y);
     cached = { years, ts: Date.now() };
     return years;

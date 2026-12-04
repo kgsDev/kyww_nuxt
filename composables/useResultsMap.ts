@@ -71,13 +71,71 @@ export function useResultsMap() {
       import('@arcgis/core/widgets/Home'), import('@arcgis/core/widgets/ScaleBar'),
       import('@arcgis/core/core/reactiveUtils'),
     ]);
+    const Extent = (await import('@arcgis/core/geometry/Extent')).default;
+    const webMercatorUtils = await import('@arcgis/core/geometry/support/webMercatorUtils');
     return {
       Map: Map.default, MapView: MapView.default, FeatureLayer: FeatureLayer.default,
       GeoJSONLayer: GeoJSONLayer.default, MapImageLayer: MapImageLayer.default, TileLayer: TileLayer.default,
       ImageryLayer: ImageryLayer.default, WMSLayer: WMSLayer.default, Layer: Layer.default,
       LayerList: LayerList.default, Legend: Legend.default, Expand: Expand.default,
-      Home: Home.default, ScaleBar: ScaleBar.default, reactiveUtils,
+      Home: Home.default, ScaleBar: ScaleBar.default, reactiveUtils, Extent, webMercatorUtils,
     };
+  }
+
+  // ---- Reference-layer popups -------------------------------------------------------
+  const SYSTEM_FIELD = /^(objectid|fid|oid|shape|shape_(area|length)|shape__(area|length)|st_(area|length)\(.*\)|globalid|geom|wkb_geometry)$/i;
+
+  function buildPopupTemplate(src: any, cfg: ReferenceLayer) {
+    const all: any[] = (src.fields || []).filter((f: any) => f.type !== 'oid' && f.type !== 'geometry' && f.type !== 'global-id' && !SYSTEM_FIELD.test(f.name));
+    if (!all.length) return null;
+    const opt = cfg.popup || {};
+    // fields: [] = title only (e.g. counties, where the name is the only attribute)
+    const pick = opt.fields
+      ? opt.fields.map(n => all.find(f => f.name.toLowerCase() === n.toLowerCase())).filter(Boolean)
+      : all;
+    const display = src.displayField && all.find(f => f.name === src.displayField) ? src.displayField : null;
+    return {
+      title: opt.title || (display ? `${src.title && src.title !== cfg.title ? `${src.title}: ` : ''}{${display}}` : (src.title || cfg.title)),
+      outFields: pick.map((f: any) => f.name),
+      content: pick.length ? [{
+        type: 'fields',
+        fieldInfos: pick.map((f: any) => ({
+          fieldName: f.name, label: f.alias || f.name,
+          ...(f.type === 'double' || f.type === 'single' ? { format: { digitSeparator: true, places: 2 } } : {}),
+          ...(['integer', 'small-integer', 'big-integer', 'long'].includes(f.type) ? { format: { digitSeparator: true, places: 0 } } : {}),
+          ...(f.type === 'date' ? { format: { dateFormat: 'short-date' } } : {}),
+        })),
+      }] : [],
+    };
+  }
+
+  async function attachPopup(layer: any, cfg: ReferenceLayer) {
+    if (!cfg) return;
+    if (cfg.popup === false) { layer.popupEnabled = false; return; }
+    if (cfg.props?.popupTemplate) return; // explicit template wins
+    try {
+      await layer.load();
+      if (layer.type === 'feature' || layer.type === 'geojson') {
+        const t = buildPopupTemplate(layer, cfg);
+        if (t) { layer.outFields = t.outFields; layer.popupTemplate = t as any; layer.popupEnabled = true; }
+      } else if (layer.type === 'map-image') {
+        // Each sublayer needs its own template; sublayers load their fields on demand.
+        await layer.loadAll?.();
+        const subs = layer.allSublayers?.toArray?.() || [];
+        await Promise.all(subs.map(async (sub: any) => {
+          if (sub.sublayers?.length) return; // group layer
+          try {
+            await sub.load?.();
+            const t = buildPopupTemplate(sub, { ...cfg, title: sub.title });
+            if (t) { sub.popupTemplate = t as any; sub.popupEnabled = true; }
+          } catch (e) { console.warn(`[results map] no popup for "${cfg.title}" / "${sub.title}"`, e); }
+        }));
+      } else if (layer.type === 'wms') {
+        layer.popupEnabled = true; // uses the server's GetFeatureInfo, if it supports it
+      }
+    } catch (e) {
+      console.warn(`[results map] popup setup failed for "${cfg.title}"`, e);
+    }
   }
 
   async function makeReferenceLayer(cfg: ReferenceLayer) {
@@ -90,10 +148,11 @@ export function useResultsMap() {
       switch (cfg.kind) {
         case 'feature':
           if (!cfg.url) return null;
-          return new M.FeatureLayer({
+            return new M.FeatureLayer({
             ...common, url: cfg.url,
             ...(cfg.id === 'basins' ? { renderer: outline('#1f2937', 2) } : {}),
             legendEnabled: cfg.group === 'reference',
+            ...(cfg.props || {}),   // ← add this line
           });
         case 'geojson':
           if (!cfg.url) return null;
@@ -138,6 +197,9 @@ export function useResultsMap() {
       const base = await Promise.all(REFERENCE_LAYERS.filter(l => l.group === 'base').map(makeReferenceLayer));
       // z-order: reference (bottom) → HUC choropleth → basins/counties/streams → sites (added later, on top)
       map.addMany([...refs, hucLayer, ...base].filter(Boolean));
+      // Popups load the layers' field lists in the background so the map doesn't wait for them.
+      const cfgs = [...REFERENCE_LAYERS.filter(l => l.group === 'reference'), ...REFERENCE_LAYERS.filter(l => l.group === 'base')];
+      [...refs, ...base].forEach((lyr, i) => { if (lyr) attachPopup(lyr, cfgs[i]); });
 
       view.value.ui.add(new M.Home({ view: view.value }), 'top-left');
       view.value.ui.add(new M.ScaleBar({ view: view.value, unit: 'dual' }), 'bottom-left');
@@ -174,7 +236,10 @@ export function useResultsMap() {
     div.appendChild(el('p', { style: 'margin:0 0 6px' },
       `Site ${a.site_id} · ${a.basin ?? ''} basin · ${a.county ?? ''} County · ${a.events} visit${a.events === 1 ? '' : 's'}`));
     div.appendChild(gradeTable(a));
-    const link = el('a', { href: `/sites/${a.site_id}`, style: 'display:inline-block;margin-top:6px;color:#2563eb' }, 'Site page →');
+    const link = el('a', {
+      href: `/sites/${a.site_id}`, target: '_blank', rel: 'noopener',
+      style: 'display:inline-block;margin-top:6px;color:#2563eb',
+    }, 'Full site report (new tab) ↗');
     div.appendChild(link);
     return div;
   }
@@ -216,7 +281,7 @@ export function useResultsMap() {
       valueExpressionTitle: `Watershed grade — ${PARAM_LABEL[param]}`,
       legendOptions: { title: `Watershed (HUC-12) grade — ${PARAM_LABEL[param]}` },
       defaultLabel: 'Not sampled',
-      defaultSymbol: { type: 'simple-fill', color: [0, 0, 0, 0], outline: { color: [120, 120, 120, 0.35], width: 0.3 } },
+      defaultSymbol: { type: 'simple-fill', color: [0, 0, 0, 0], outline: { color: [150, 150, 150, 0.15], width: 0.25 } },
       uniqueValueInfos: [
         ...uniqueInfos(color => ({ type: 'simple-fill', color, outline: { color: [80, 80, 80, 0.6], width: 0.4 } })),
         { value: 'NA', label: 'Sampled, not graded', symbol: { type: 'simple-fill', color: NO_DATA_COLOR, outline: { color: [80, 80, 80, 0.6], width: 0.4 } } },
@@ -261,14 +326,86 @@ export function useResultsMap() {
     const prev = { ...state, extent: v.extent?.clone() };
     v.popup?.close?.();
     applyTheme(param, mode);
-    await v.goTo(KY_EXTENT, { animate: false });
-    await modules.reactiveUtils.whenOnce(() => !v.updating);
-    await new Promise(r => setTimeout(r, 250)); // let label/feature tiles settle
-    // width only: height follows the view's aspect ratio (no stretching)
-    const shot = await v.takeScreenshot({ format: 'png', width });
-    applyTheme(prev.param, prev.mode);
-    if (prev.extent) await v.goTo(prev.extent, { animate: false });
-    return shot.dataUrl as string;
+    // Fit the whole state. goTo() alone isn't reliable here (zoom-level snapping, view
+    // constraints), so: zoom to the padded state extent, then check that the visible extent
+    // really contains Kentucky and zoom out in small steps until it does.
+    const snap = v.constraints.snapToZoom;
+    v.constraints.snapToZoom = false;
+    try {
+      await fitKentucky(v);
+      // Give both dimensions in the view's own proportions. With width alone the screenshot
+      // comes back square and crops the middle of a wide map (cutting off east/west Kentucky).
+      const height = Math.round(width * (v.height / v.width));
+      const shot = await v.takeScreenshot({ format: 'png', width, height });
+      return shot.dataUrl as string;
+    } finally {
+      v.constraints.snapToZoom = snap;
+      applyTheme(prev.param, prev.mode);
+      if (prev.extent) await v.goTo(prev.extent, { animate: false });
+    }
+  }
+
+  /** Kentucky extent in the view's spatial reference. */
+  function kyExtentInView(v: any) {
+    const geo = new modules.Extent(KY_EXTENT);
+    return v.spatialReference?.isWebMercator ? modules.webMercatorUtils.geographicToWebMercator(geo) : geo;
+  }
+
+  async function fitKentucky(v: any) {
+    const ky = kyExtentInView(v);
+    const settle = () => modules.reactiveUtils.whenOnce(() => v.stationary && !v.updating);
+    await v.goTo(ky.clone().expand(1.08), { animate: false });
+    await settle();
+    // Margin of ~1% so county lines at the very edge aren't touching the frame.
+    const needed = ky.clone().expand(1.02);
+    for (let i = 0; i < 10 && !v.extent.contains(needed); i++) {
+      await v.goTo({ center: v.center, scale: v.scale * 1.1 }, { animate: false });
+      await settle();
+    }
+    if (!v.extent.contains(needed)) {
+      console.warn('[results map] could not fit Kentucky in the view for the PDF', { view: v.extent.toJSON(), ky: needed.toJSON() });
+    }
+  }
+
+  /** Zoom to a site and open its popup (used by the tables). Returns false if not on the map. */
+  async function zoomToSite(siteId: number) {
+    const v = view.value;
+    if (!v || !sitesLayer) return false;
+    if (state.mode === 'huc12') applyTheme(state.param, 'both');
+    const { features } = await sitesLayer.queryFeatures({
+      where: `site_id = ${Number(siteId)}`, returnGeometry: true, outFields: ['*'],
+    });
+    const g = features?.[0];
+    if (!g) return false;
+    g.popupTemplate = sitesLayer.popupTemplate;
+    await v.goTo({ target: g.geometry, zoom: Math.max(v.zoom, 12) }, { duration: 600 });
+    openPopup(g, g.geometry);
+    return true;
+  }
+
+  /** Zoom to a HUC-12 polygon by code and open its popup. */
+  async function zoomToHuc(code: string) {
+    const v = view.value;
+    if (!v || !hucLayer) return false;
+    if (state.mode === 'sites') applyTheme(state.param, 'both');
+    const fld = (hucLayer.fields || []).find((f: any) => f.name === hucCodeField);
+    const isText = !fld || ['string', 'esriFieldTypeString'].includes(fld.type);
+    const value = isText ? `'${normHuc(code)}'` : String(Number(code));
+    const { features } = await hucLayer.queryFeatures({
+      where: `${hucCodeField} = ${value}`, returnGeometry: true, outFields: [hucCodeField, hucNameField],
+    });
+    const g = features?.[0];
+    if (!g) return false;
+    g.popupTemplate = hucLayer.popupTemplate;
+    await v.goTo(g.geometry.extent.clone().expand(1.4), { duration: 600 });
+    openPopup(g, g.geometry.extent.center);
+    return true;
+  }
+
+  function openPopup(graphic: any, location: any) {
+    const v = view.value;
+    if (typeof v.openPopup === 'function') v.openPopup({ features: [graphic], location });
+    else v.popup.open({ features: [graphic], location });
   }
 
   function destroy() {
@@ -277,5 +414,8 @@ export function useResultsMap() {
     view.value = null; map = null; sitesLayer = null; hucLayer = null;
   }
 
-  return { ready, error, view, init, setData, applyTheme, capture, destroy, hasHucLayer: () => !!hucLayer };
+  return {
+    ready, error, view, init, setData, applyTheme, capture, destroy,
+    zoomToSite, zoomToHuc, hasHucLayer: () => !!hucLayer,
+  };
 }

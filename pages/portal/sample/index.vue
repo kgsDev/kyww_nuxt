@@ -1737,11 +1737,15 @@ onMounted(async () => {
     }
     await initializeComponent();
     
-    window.addEventListener('keydown', (e) => {
-      if (e.ctrlKey && e.key === 'q') {
-        fillFormWithTestData();
-      }
-    });
+    // Ctrl+Q test-data shortcut: development builds only. In production it let anyone overwrite
+    // the form with dummy values (pH 7.2, DO 8.5, conductivity 1500…) that could then be saved.
+    if (import.meta.dev) {
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'q') {
+          fillFormWithTestData();
+        }
+      });
+    }
     
   } catch (error) {
     console.error('Error in onMounted hook:', error);

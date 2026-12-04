@@ -66,23 +66,25 @@ const GRADE_FILL: Record<string, string> = {
 
 type Band = { from: number; to: number; grade: string };
 const GRADE_DEFS: Record<string, Band[] | ((r: string) => Band[])> = {
+  // Measurement ranges per grade, from the QI curves (A = QI 80-100, B = 60-80, ...).
+  // Must match kyww_ph_qi / kyww_do_qi (db/kyww_results_scoring.sql) and utils/resultsGrades.ts.
   ph: [
-    { from: NEG,  to: 6.0,  grade: 'F' },
-    { from: 6.0,  to: 6.25, grade: 'D' },
-    { from: 6.25, to: 6.5,  grade: 'C' },
-    { from: 6.5,  to: 7.0,  grade: 'B' },
-    { from: 7.0,  to: 8.5,  grade: 'A' },
+    { from: NEG,  to: 5.0,  grade: 'F' },
+    { from: 5.0,  to: 6.0,  grade: 'D' },
+    { from: 6.0,  to: 6.25, grade: 'C' },
+    { from: 6.25, to: 6.5,  grade: 'B' },
+    { from: 6.5,  to: 8.5,  grade: 'A' },
     { from: 8.5,  to: 8.75, grade: 'B' },
     { from: 8.75, to: 9.0,  grade: 'C' },
-    { from: 9.0,  to: 11.0, grade: 'D' },
-    { from: 11.0, to: POS,  grade: 'F' },
+    { from: 9.0,  to: 10.0, grade: 'D' },
+    { from: 10.0, to: POS,  grade: 'F' },
   ],
   do: [
-    { from: NEG, to: 4,   grade: 'F' },
-    { from: 4,   to: 5,   grade: 'D' },
-    { from: 5,   to: 6,   grade: 'C' },
-    { from: 6,   to: 15,  grade: 'B' },
-    { from: 15,  to: POS, grade: 'A' },
+    { from: NEG, to: 3,   grade: 'F' },
+    { from: 3,   to: 4,   grade: 'D' },
+    { from: 4,   to: 5,   grade: 'C' },
+    { from: 5,   to: 6,   grade: 'B' },
+    { from: 6,   to: POS, grade: 'A' },
   ],
   ecoli: [
     { from: NEG,  to: 130,  grade: 'A' },

@@ -2,6 +2,7 @@
 // Builds a self-contained, printable HTML report (annual-report layout) from /api/results
 // data plus map screenshots, and prints it through a hidden iframe (→ "Save as PDF").
 import { GRADE_CLASSES, NO_DATA_COLOR, gradeColor } from '~/utils/resultsMapConfig';
+import type { ReportCharts } from '~/utils/resultsCharts';
 
 export interface ReportMap { title: string; caption?: string; dataUrl: string; legendTitle: string; showSize?: boolean }
 
@@ -92,7 +93,27 @@ function narrative(d: any, periodLabel: string) {
   return p.map(t => `<p>${t.replace(/\s+/g, ' ')}</p>`).join('');
 }
 
-export function buildReportHtml(d: any, periodLabel: string, maps: ReportMap[]) {
+function chartPages(c?: ReportCharts) {
+  if (!c) return '';
+  const curves = c.curves.map(x => `<img src="${x.url}" alt="${esc(x.title)} quality-index curve with visits">`).join('');
+  return `<section class="page">
+    <h2>Results on the quality-index curves</h2>
+    <p class="muted">Each dot is one visit, placed on the curve that converts the measurement to a 0–100 quality index and coloured
+      by grade. Dashed lines are regulatory reference levels. Conductivity: circles = Bluegrass sites, triangles = other bioregions.
+      <i>E. coli</i> uses a log scale.</p>
+    <div class="charts">${curves}</div>
+  </section>
+  <section class="page">
+    <h2>Grades at a glance</h2>
+    <div class="charts">
+      ${c.distSites ? `<img src="${c.distSites}" alt="Sites by grade">` : ''}
+      ${c.distHucs ? `<img src="${c.distHucs}" alt="Watersheds by grade">` : ''}
+    </div>
+    ${c.basins ? `<div class="chart-wide"><img src="${c.basins}" alt="River basin WQI"></div>` : ''}
+  </section>`;
+}
+
+export function buildReportHtml(d: any, periodLabel: string, maps: ReportMap[], charts?: ReportCharts) {
   const t = d.participation?.totals || {};
   const nb = d.notable || { thresholds: {} };
   const th = nb.thresholds;
@@ -103,19 +124,23 @@ export function buildReportHtml(d: any, periodLabel: string, maps: ReportMap[]) 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>Kentucky Watershed Watch Results — ${esc(periodLabel)}</title>
 <style>
-  @page { size: letter; margin: 0.5in; }
+  @page { size: letter landscape; margin: 0.4in; }
   body { font: 10.5pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; }
   h1 { font-size: 18pt; margin: 0 0 4px; } h2 { font-size: 13pt; margin: 14px 0 6px; } h3 { font-size: 11pt; margin: 12px 0 4px; }
   .muted { color: #6b7280; font-size: 9pt; }
   .page { break-before: page; } .page:first-of-type { break-before: auto; }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
   .tile { border: 1px solid #e5e7eb; border-radius: 6px; padding: 6px 8px; } .tile b { display: block; font-size: 15pt; }
   table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 9pt; }
   table.small { font-size: 8pt; } th, td { border-bottom: 1px solid #e5e7eb; padding: 2px 4px; text-align: left; vertical-align: top; }
   th { background: #f3f4f6; } td.r { text-align: right; } tr { break-inside: avoid; } thead { display: table-header-group; }
   .badge { display: inline-block; min-width: 22px; text-align: center; border-radius: 3px; padding: 0 3px; font-weight: 600;
            -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .map img { width: 100%; border: 1px solid #d1d5db; }
+  .map img { display: block; margin: 0 auto; max-width: 100%; max-height: 6.35in; width: auto; height: auto; border: 1px solid #d1d5db; }
+  .map h2 { margin-top: 0; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  .charts img, .chart-wide img { width: 100%; height: auto; break-inside: avoid; }
+  .chart-wide { margin-top: 8px; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 9pt; margin-top: 4px; }
   .legend .lg i { display: inline-block; width: 12px; height: 12px; border: 1px solid #6b7280; margin-right: 4px; vertical-align: -2px;
                   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -124,7 +149,7 @@ export function buildReportHtml(d: any, periodLabel: string, maps: ReportMap[]) 
 </style></head><body>
 <section class="page">
   <h1>Kentucky Watershed Watch — Water Quality Results</h1>
-  <div class="muted">${esc(periodLabel)} · generated ${esc(new Date().toLocaleDateString())} from kyww.uky.edu${d.query?.legacy ? ' · legacy (2025 spreadsheet) scoring' : ''}</div>
+  <div class="muted">${esc(periodLabel)} · generated ${esc(new Date().toLocaleDateString())} from kyww.uky.edu</div>
   <div class="tiles">
     <div class="tile"><b>${n0(d.overview.sites)}</b>sites sampled</div>
     <div class="tile"><b>${n0(d.overview.visits)}</b>chemistry visits</div>
@@ -141,6 +166,7 @@ export function buildReportHtml(d: any, periodLabel: string, maps: ReportMap[]) 
     Volunteer identities are not published.</p>
 </section>
 ${mapPages}
+${chartPages(charts)}
 <section class="page">
   ${siteTable('Top Ten Best Sites', d.best10 || [])}
   ${d.tiesAtCutoff?.best ? '<p class="muted">Other sites tie with the 10th-place score.</p>' : ''}

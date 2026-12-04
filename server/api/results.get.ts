@@ -1,13 +1,14 @@
 // server/api/results.get.ts
 // PUBLIC, anonymized water-quality results for the results map / PDF report.
-//   GET /api/results?from=YYYY-MM-DD&to=YYYY-MM-DD&months=5,6,7&legacy=1&minSamples=1
+//   GET /api/results?from=YYYY-MM-DD&to=YYYY-MM-DD&months=5,6,7&minSamples=1
 // - from/to inclusive, both optional (= all time). months filters calendar months across years.
-// - legacy=1 reproduces the 2025 spreadsheet's two formula typos (see db/kyww_results_scoring.sql).
 // - minSamples: minimum WQI-scored visits for a site to be ranked in best/worst 10.
 //
 // Scoring lives in Postgres (kyww_sample_scores); this endpoint only averages and ranks.
 // Nothing volunteer-identifying leaves this handler: no names, ids, emails, site descriptions
 // or free-text observations. Volunteer counts are aggregated server-side.
+
+import { gradeOf } from '../../utils/resultsGrades';
 
 interface CacheEntry { data: any; ts: number }
 const cache = new Map<string, CacheEntry>();
@@ -21,15 +22,9 @@ type Param = typeof PARAMS[number];
 const MEAS: Record<Param, string> = { ph: 'ph', do: 'do_mgl', cond: 'cond', ecoli: 'ecoli' };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** postgres.js returns DATE columns as JS Dates (UTC midnight); send plain YYYY-MM-DD. */
+const ymd = (d: any) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
 
-function gradeOf(score: number | null): string | null {
-  if (score == null || Number.isNaN(score)) return null;
-  if (score >= 95) return 'A+'; if (score >= 85) return 'A'; if (score >= 80) return 'A-';
-  if (score >= 75) return 'B+'; if (score >= 65) return 'B'; if (score >= 60) return 'B-';
-  if (score >= 55) return 'C+'; if (score >= 45) return 'C'; if (score >= 40) return 'C-';
-  if (score >= 35) return 'D+'; if (score >= 25) return 'D'; if (score >= 20) return 'D-';
-  return 'F';
-}
 const cls = (g: string | null) => (g ? g[0] : 'NA'); // 'B+' -> 'B' for map symbology
 const r1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10);
 
@@ -83,10 +78,9 @@ export default defineEventHandler(async (event) => {
   const months = String(q.months || '')
     .split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 12);
   const monthsArr = months.length ? [...new Set(months)].sort((a, b) => a - b) : null;
-  const legacy = q.legacy === '1' || q.legacy === 'true';
   const minSamples = Math.max(1, Math.min(parseInt(String(q.minSamples || '1'), 10) || 1, 50));
 
-  const cacheKey = JSON.stringify([from, to, monthsArr, legacy, minSamples]);
+  const cacheKey = JSON.stringify([from, to, monthsArr, minSamples]);
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.data;
 
@@ -94,12 +88,13 @@ export default defineEventHandler(async (event) => {
   const sql = postgres(getDbConfig());
 
   try {
-    const monthsParam = monthsArr ? sql.array(monthsArr) : null;
+    // Postgres array literal ("{5,6,7}") cast with ::int[]. Values are already validated 1-12.
+    const monthsParam = monthsArr ? `{${monthsArr.join(',')}}` : null;
 
     // ---- 1. Scored chemistry samples -------------------------------------------------
     const scored = await sql`
       SELECT * FROM public.kyww_sample_scores(
-        ${from}::date, ${to}::date, ${monthsParam}::int[], ${legacy})
+        ${from}::date, ${to}::date, ${monthsParam}::int[])
     `;
 
     // ---- 2. Participation (all three sample types) ------------------------------------
@@ -211,16 +206,16 @@ export default defineEventHandler(async (event) => {
     const notable = {
       thresholds: NOTABLE,
       ph: rows.filter(r => r.ph != null && (num(r.ph)! <= NOTABLE.phLow || num(r.ph)! >= NOTABLE.phHigh))
-        .map(r => ({ ...siteRef(r), date: r.sample_date, value: num(r.ph) }))
+        .map(r => ({ ...siteRef(r), date: ymd(r.sample_date), value: num(r.ph) }))
         .sort((a, b) => a.value! - b.value!),
       do: [...groupBy(rows.filter(r => r.do_mgl != null && num(r.do_mgl)! <= NOTABLE.doLow), r => String(r.site_id)).values()]
         .map(rs => ({ ...siteRef(rs[0]), frequency: rs.length, min: Math.min(...rs.map(r => num(r.do_mgl)!)) }))
         .sort((a, b) => (a.basin || '').localeCompare(b.basin || '') || (a.county || '').localeCompare(b.county || '')),
       cond: rows.filter(r => r.cond != null && num(r.cond)! >= NOTABLE.condHigh)
-        .map(r => ({ ...siteRef(r), date: r.sample_date, value: num(r.cond) }))
+        .map(r => ({ ...siteRef(r), date: ymd(r.sample_date), value: num(r.cond) }))
         .sort((a, b) => b.value! - a.value!),
       ecoli: rows.filter(r => r.ecoli != null && num(r.ecoli)! >= NOTABLE.ecoliHigh)
-        .map(r => ({ ...siteRef(r), date: r.sample_date, value: num(r.ecoli) }))
+        .map(r => ({ ...siteRef(r), date: ymd(r.sample_date), value: num(r.ecoli) }))
         .sort((a, b) => b.value! - a.value!),
     };
 
@@ -260,7 +255,7 @@ export default defineEventHandler(async (event) => {
 
     const hucEvents = hucAgg.map(h => h.events);
     const data = {
-      query: { from, to, months: monthsArr, legacy, minSamples },
+      query: { from, to, months: monthsArr, minSamples },
       generated: new Date().toISOString(),
       overview: {
         sites: siteAgg.length,
@@ -285,6 +280,15 @@ export default defineEventHandler(async (event) => {
       counties: countyAgg.map(({ wqi_raw, ...c }) => c).sort((a, b) => a.county.localeCompare(b.county)),
       best10, worst10, tiesAtCutoff,
       notable,
+      // Per-visit values + QIs for the quality-curve charts (no volunteer data). bg = Bluegrass bioregion.
+      visits: {
+        fields: ['site_id', 'date', 'ph', 'ph_qi', 'do', 'do_qi', 'cond', 'cond_qi', 'ecoli', 'ecoli_qi', 'wqi', 'bg'],
+        rows: rows.map(r => [
+          r.site_id, ymd(r.sample_date),
+          num(r.ph), r.ph_qi, num(r.do_mgl), r.do_qi, num(r.cond), r.cond_qi, num(r.ecoli), r.ecoli_qi,
+          r.wqi, r.bioregion === 'BG' ? 1 : 0,
+        ]),
+      },
       participation: {
         totals,
         byBasin: participationFor(basinOf),
